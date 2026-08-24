@@ -3,6 +3,7 @@ package teemillgo
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -180,5 +181,454 @@ func TestConfirmOrder_ServerError(t *testing.T) {
 	err := c.ConfirmOrder(context.Background(), "order-1", "fulfil-1", "ship-1")
 	if err == nil {
 		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- GetOrder ---
+
+func TestGetOrder_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/order-1" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"id":"order-1","status":"new"}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	order, err := c.GetOrder(context.Background(), "order-1")
+	if err != nil {
+		t.Fatalf("GetOrder() error = %v", err)
+	}
+	if order.ID != "order-1" || order.Status != "new" {
+		t.Errorf("order = %+v, want id=order-1 status=new", order)
+	}
+}
+
+func TestGetOrder_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.GetOrder(context.Background(), "missing")
+	if err == nil {
+		t.Fatal("expected error on 404, got nil")
+	}
+}
+
+// --- ListOrders ---
+
+func TestListOrders_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("search") != "status:paid" {
+			t.Errorf("search = %q, want status:paid", q.Get("search"))
+		}
+		if got := q["statuses"]; len(got) != 2 || got[0] != "paid" || got[1] != "new" {
+			t.Errorf("statuses = %v, want [paid new]", got)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"orders":[{"id":"order-1","status":"paid"},{"id":"order-2","status":"new"}],"meta":{"filters":{}},"nextPageToken":2}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	result, err := c.ListOrders(context.Background(), ListOrdersRequest{
+		Search:   "status:paid",
+		Statuses: []string{"paid", "new"},
+	})
+	if err != nil {
+		t.Fatalf("ListOrders() error = %v", err)
+	}
+	if len(result.Orders) != 2 {
+		t.Fatalf("len(Orders) = %d, want 2", len(result.Orders))
+	}
+	if result.Orders[0].ID != "order-1" || result.Orders[1].ID != "order-2" {
+		t.Errorf("Orders = %+v, want order-1 then order-2", result.Orders)
+	}
+	if result.NextPageToken == nil || *result.NextPageToken != 2 {
+		t.Errorf("NextPageToken = %v, want 2", result.NextPageToken)
+	}
+}
+
+func TestListOrders_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.ListOrders(context.Background(), ListOrdersRequest{})
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- ExportOrders ---
+
+func TestExportOrders_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/export" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.URL.Query().Get("start"); got != "2025-01-01T00:00:00Z" {
+			t.Errorf("start = %q, want 2025-01-01T00:00:00Z", got)
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("id,status\norder-1,paid\n"))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	csv, err := c.ExportOrders(context.Background(), ExportOrdersRequest{Start: "2025-01-01T00:00:00Z"})
+	if err != nil {
+		t.Fatalf("ExportOrders() error = %v", err)
+	}
+	if string(csv) != "id,status\norder-1,paid\n" {
+		t.Errorf("csv = %q, want the CSV body", csv)
+	}
+}
+
+func TestExportOrders_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.ExportOrders(context.Background(), ExportOrdersRequest{Start: "2025-01-01T00:00:00Z"})
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- CreateOrderImport ---
+
+func TestCreateOrderImport_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/orders/imports" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatalf("ParseMultipartForm() error = %v", err)
+		}
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			t.Fatalf("FormFile() error = %v", err)
+		}
+		defer file.Close()
+		if header.Filename != "orders.csv" {
+			t.Errorf("filename = %q, want orders.csv", header.Filename)
+		}
+		content, err := io.ReadAll(file)
+		if err != nil {
+			t.Fatalf("read file = %v", err)
+		}
+		if string(content) != "merchantReference,sku\nSTORE-1,BLK-TEE-M\n" {
+			t.Errorf("file content = %q, want the CSV fixture", content)
+		}
+		w.WriteHeader(http.StatusAccepted)
+		w.Write([]byte(`{"importId":"import-1"}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	importID, err := c.CreateOrderImport(context.Background(), "orders.csv", []byte("merchantReference,sku\nSTORE-1,BLK-TEE-M\n"))
+	if err != nil {
+		t.Fatalf("CreateOrderImport() error = %v", err)
+	}
+	if importID != "import-1" {
+		t.Errorf("importID = %q, want import-1", importID)
+	}
+}
+
+func TestCreateOrderImport_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.CreateOrderImport(context.Background(), "orders.csv", []byte("a,b\n"))
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- ListOrderImports ---
+
+func TestListOrderImports_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/imports" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{
+			"imports": [
+				{
+					"importId": "import-1",
+					"status": "completedPartial",
+					"counts": {"total":5,"pending":0,"processing":0,"success":3,"failed":2,"cancelled":0,"completed":5},
+					"createdAt": "2025-06-01T10:00:00Z"
+				}
+			],
+			"nextPageToken": null
+		}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	result, err := c.ListOrderImports(context.Background(), ListOrderImportsRequest{})
+	if err != nil {
+		t.Fatalf("ListOrderImports() error = %v", err)
+	}
+	if len(result.Imports) != 1 {
+		t.Fatalf("len(Imports) = %d, want 1", len(result.Imports))
+	}
+	imp := result.Imports[0]
+	if imp.ImportID != "import-1" || imp.Status != "completedPartial" {
+		t.Errorf("import = %+v, want importId=import-1 status=completedPartial", imp)
+	}
+	if imp.Counts.Success != 3 || imp.Counts.Failed != 2 {
+		t.Errorf("counts = %+v, want success=3 failed=2", imp.Counts)
+	}
+	if result.NextPageToken != nil {
+		t.Errorf("NextPageToken = %v, want nil", result.NextPageToken)
+	}
+}
+
+func TestListOrderImports_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.ListOrderImports(context.Background(), ListOrderImportsRequest{})
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- GetOrderImport ---
+
+func TestGetOrderImport_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/imports/import-1" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{
+			"importId": "import-1",
+			"status": "processing",
+			"counts": {"total":10,"pending":3,"processing":2,"success":4,"failed":1,"cancelled":0,"completed":5},
+			"createdAt": "2025-06-01T10:00:00Z",
+			"startedAt": "2025-06-01T10:00:05Z"
+		}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	imp, err := c.GetOrderImport(context.Background(), "import-1")
+	if err != nil {
+		t.Fatalf("GetOrderImport() error = %v", err)
+	}
+	if imp.ImportID != "import-1" || imp.Status != "processing" {
+		t.Errorf("import = %+v, want importId=import-1 status=processing", imp)
+	}
+	if imp.Counts.Total != 10 {
+		t.Errorf("Counts.Total = %d, want 10", imp.Counts.Total)
+	}
+}
+
+func TestGetOrderImport_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.GetOrderImport(context.Background(), "missing")
+	if err == nil {
+		t.Fatal("expected error on 404, got nil")
+	}
+}
+
+// --- ListOrderImportGroups ---
+
+func TestListOrderImportGroups_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/imports/import-1/groups" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{
+			"groups": [
+				{
+					"id": "group-1",
+					"status": "success",
+					"merchantReference": "STORE-ORD-12345",
+					"resultReference": "https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e",
+					"message": "Order imported successfully.",
+					"rowsCount": 2,
+					"skus": ["BLK-TEE-M", "WHT-TEE-L"],
+					"errors": []
+				},
+				{
+					"id": "group-2",
+					"status": "failed",
+					"merchantReference": "STORE-ORD-12346",
+					"resultReference": null,
+					"message": "Variant not found",
+					"rowsCount": 1,
+					"skus": ["INVALID-SKU"],
+					"errors": [
+						{"code": "VARIANT_NOT_FOUND", "message": "Variant not found for sku: INVALID-SKU", "fieldPath": "items.sku", "sku": "INVALID-SKU"}
+					]
+				}
+			],
+			"nextPageToken": null
+		}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	result, err := c.ListOrderImportGroups(context.Background(), "import-1", ListOrderImportGroupsRequest{})
+	if err != nil {
+		t.Fatalf("ListOrderImportGroups() error = %v", err)
+	}
+	if len(result.Groups) != 2 {
+		t.Fatalf("len(Groups) = %d, want 2", len(result.Groups))
+	}
+	if result.Groups[0].Status != "success" || result.Groups[0].ResultReference == "" {
+		t.Errorf("Groups[0] = %+v, want status=success with a resultReference", result.Groups[0])
+	}
+	if result.Groups[1].Status != "failed" || len(result.Groups[1].Errors) != 1 {
+		t.Errorf("Groups[1] = %+v, want status=failed with 1 error", result.Groups[1])
+	}
+	if result.Groups[1].Errors[0].Code != "VARIANT_NOT_FOUND" {
+		t.Errorf("Groups[1].Errors[0].Code = %q, want VARIANT_NOT_FOUND", result.Groups[1].Errors[0].Code)
+	}
+}
+
+func TestListOrderImportGroups_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.ListOrderImportGroups(context.Background(), "import-1", ListOrderImportGroupsRequest{})
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- DeleteOrder ---
+
+func TestDeleteOrder_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/v1/orders/order-1" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	if err := c.DeleteOrder(context.Background(), "order-1"); err != nil {
+		t.Fatalf("DeleteOrder() error = %v", err)
+	}
+}
+
+func TestDeleteOrder_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	err := c.DeleteOrder(context.Background(), "missing")
+	if err == nil {
+		t.Fatal("expected error on 404, got nil")
+	}
+}
+
+// --- RetryOrderPlatformPayment ---
+
+func TestRetryOrderPlatformPayment_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/orders/order-1/retryPlatformPayment" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"id":"order-1","status":"paid"}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	order, err := c.RetryOrderPlatformPayment(context.Background(), "order-1")
+	if err != nil {
+		t.Fatalf("RetryOrderPlatformPayment() error = %v", err)
+	}
+	if order.ID != "order-1" || order.Status != "paid" {
+		t.Errorf("order = %+v, want id=order-1 status=paid", order)
+	}
+}
+
+func TestRetryOrderPlatformPayment_ServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.RetryOrderPlatformPayment(context.Background(), "order-1")
+	if err == nil {
+		t.Fatal("expected error on 500, got nil")
+	}
+}
+
+// --- GetOrderInvoice ---
+
+func TestGetOrderInvoice_Success(t *testing.T) {
+	pdfBytes := []byte("%PDF-1.4 fake invoice content")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/orders/order-1/invoice" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.WriteHeader(http.StatusOK)
+		w.Write(pdfBytes)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	got, err := c.GetOrderInvoice(context.Background(), "order-1")
+	if err != nil {
+		t.Fatalf("GetOrderInvoice() error = %v", err)
+	}
+	if string(got) != string(pdfBytes) {
+		t.Errorf("invoice bytes = %q, want %q", got, pdfBytes)
+	}
+}
+
+func TestGetOrderInvoice_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.GetOrderInvoice(context.Background(), "missing")
+	if err == nil {
+		t.Fatal("expected error on 404, got nil")
 	}
 }

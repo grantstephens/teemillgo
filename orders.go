@@ -1,9 +1,12 @@
 package teemillgo
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math"
+	"mime/multipart"
+	"net/url"
 	"strconv"
 )
 
@@ -195,4 +198,350 @@ func (c *Client) ConfirmOrder(ctx context.Context, orderID, fulfillmentID, shipp
 		return fmt.Errorf("teemillgo: confirm order: %w", err)
 	}
 	return nil
+}
+
+// The methods below cover the remaining /v1/orders paths documented in
+// docs/orders.yaml that CreateOrder/ConfirmOrder above do not: listing,
+// export, bulk CSV import and its status/results, single-order lookup and
+// cancellation, payment retry, and invoice download. None of these have
+// been exercised against the live PodOS API.
+
+// OrderSummary is a Teemill order as returned by GetOrder, ListOrders, and
+// RetryOrderPlatformPayment.
+type OrderSummary struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// ListOrdersRequest filters and paginates ListOrders. All fields are
+// optional; zero values are omitted from the request.
+type ListOrdersRequest struct {
+	PageToken int    // 1-based page number; default 1
+	PageSize  int    // default 100, max 1000
+	Search    string // free text plus "key:value" filter tags, e.g. "status:paid smith@example.com"
+	IDs       []string
+	Statuses  []string
+	Fields    string // comma-separated field list to return
+	Start     string // RFC3339; which date field it filters is controlled by DateFilterType
+	End       string // RFC3339
+	// DateFilterType selects which date field Start/End filter on:
+	// createdAt (default), updatedAt, paidAt, statusChangedAt, completedAt,
+	// refundedAt, or quoteAt.
+	DateFilterType string
+}
+
+// ListOrdersResult is one page of ListOrders results.
+type ListOrdersResult struct {
+	Orders        []OrderSummary
+	NextPageToken *int // nil when there is no further page
+}
+
+// ListOrders lists orders placed on this project, paginated into
+// configurable chunks.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) ListOrders(ctx context.Context, req ListOrdersRequest) (ListOrdersResult, error) {
+	query := url.Values{}
+	if req.PageToken != 0 {
+		query.Set("pageToken", strconv.Itoa(req.PageToken))
+	}
+	if req.PageSize != 0 {
+		query.Set("pageSize", strconv.Itoa(req.PageSize))
+	}
+	if req.Search != "" {
+		query.Set("search", req.Search)
+	}
+	for _, id := range req.IDs {
+		query.Add("ids", id)
+	}
+	for _, status := range req.Statuses {
+		query.Add("statuses", status)
+	}
+	if req.Fields != "" {
+		query.Set("fields", req.Fields)
+	}
+	if req.Start != "" {
+		query.Set("start", req.Start)
+	}
+	if req.End != "" {
+		query.Set("end", req.End)
+	}
+	if req.DateFilterType != "" {
+		query.Set("dateFilterType", req.DateFilterType)
+	}
+
+	var out struct {
+		Orders        []OrderSummary `json:"orders"`
+		NextPageToken *int           `json:"nextPageToken"`
+	}
+	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/orders", query: query}, &out); err != nil {
+		return ListOrdersResult{}, fmt.Errorf("teemillgo: list orders: %w", err)
+	}
+	return ListOrdersResult{Orders: out.Orders, NextPageToken: out.NextPageToken}, nil
+}
+
+// ExportOrdersRequest filters and scopes a CSV orders export. Start is
+// required by the API; End, Search, and DateFilterType are optional
+// refinements (see ListOrdersRequest for their meaning).
+type ExportOrdersRequest struct {
+	Start          string // RFC3339, required
+	End            string // RFC3339
+	Search         string
+	DateFilterType string
+}
+
+// ExportOrders exports orders placed within the given range as a CSV file.
+// Per the spec, two outcomes share the 2xx range: a 200 returns the CSV
+// body directly (returned as-is); a 202 means the export was too large to
+// return inline and was queued for delivery via a notification in the
+// PodOS Dashboard instead, with a JSON {"message": ...} body in place of
+// CSV. Callers cannot distinguish these two cases from the returned bytes
+// alone — a 202 body will parse as JSON, not CSV.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) ExportOrders(ctx context.Context, req ExportOrdersRequest) ([]byte, error) {
+	query := url.Values{}
+	query.Set("start", req.Start)
+	if req.End != "" {
+		query.Set("end", req.End)
+	}
+	if req.Search != "" {
+		query.Set("search", req.Search)
+	}
+	if req.DateFilterType != "" {
+		query.Set("dateFilterType", req.DateFilterType)
+	}
+	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/orders/export", query: query})
+	if err != nil {
+		return nil, fmt.Errorf("teemillgo: export orders: %w", err)
+	}
+	return body, nil
+}
+
+// CreateOrderImport uploads a CSV file to start an asynchronous bulk order
+// import. Rows are grouped into orders by merchant reference; use the
+// returned import ID with GetOrderImport/ListOrderImportGroups to track
+// progress and outcomes.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) CreateOrderImport(ctx context.Context, filename string, csv []byte) (importID string, err error) {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", filename)
+	if err != nil {
+		return "", fmt.Errorf("teemillgo: create order import: build multipart body: %w", err)
+	}
+	if _, err := fw.Write(csv); err != nil {
+		return "", fmt.Errorf("teemillgo: create order import: write multipart body: %w", err)
+	}
+	if err := mw.Close(); err != nil {
+		return "", fmt.Errorf("teemillgo: create order import: close multipart body: %w", err)
+	}
+
+	var out struct {
+		ImportID string `json:"importId"`
+	}
+	if err := c.do(ctx, requestSpec{
+		method:      "POST",
+		path:        "/v1/orders/imports",
+		rawBody:     buf.Bytes(),
+		contentType: mw.FormDataContentType(),
+	}, &out); err != nil {
+		return "", fmt.Errorf("teemillgo: create order import: %w", err)
+	}
+	return out.ImportID, nil
+}
+
+// OrderImportCounts summarizes an order import's groups by processing
+// state.
+type OrderImportCounts struct {
+	Total      int `json:"total"`
+	Pending    int `json:"pending"`
+	Processing int `json:"processing"`
+	Success    int `json:"success"`
+	Failed     int `json:"failed"`
+	Cancelled  int `json:"cancelled"`
+	Completed  int `json:"completed"`
+}
+
+// OrderImport is the latest status and summary for a single bulk order
+// import job. Status is one of: queued, processing, completedSuccess,
+// completedPartial, completedFailed, cancelled.
+type OrderImport struct {
+	ImportID    string            `json:"importId"`
+	Status      string            `json:"status"`
+	Counts      OrderImportCounts `json:"counts"`
+	CreatedAt   string            `json:"createdAt"`
+	CancelledAt string            `json:"cancelledAt,omitempty"`
+	StartedAt   string            `json:"startedAt,omitempty"`
+	FinishedAt  string            `json:"finishedAt,omitempty"`
+}
+
+// ListOrderImportsRequest paginates ListOrderImports. Zero values are
+// omitted from the request (PageSize defaults to 25 server-side, max 100).
+type ListOrderImportsRequest struct {
+	PageToken int
+	PageSize  int
+}
+
+// ListOrderImportsResult is one page of ListOrderImports results.
+type ListOrderImportsResult struct {
+	Imports       []OrderImport
+	NextPageToken *int
+}
+
+// ListOrderImports lists recent order imports for this project, most
+// recent first.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) ListOrderImports(ctx context.Context, req ListOrderImportsRequest) (ListOrderImportsResult, error) {
+	query := url.Values{}
+	if req.PageToken != 0 {
+		query.Set("pageToken", strconv.Itoa(req.PageToken))
+	}
+	if req.PageSize != 0 {
+		query.Set("pageSize", strconv.Itoa(req.PageSize))
+	}
+	var out struct {
+		Imports       []OrderImport `json:"imports"`
+		NextPageToken *int          `json:"nextPageToken"`
+	}
+	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/orders/imports", query: query}, &out); err != nil {
+		return ListOrderImportsResult{}, fmt.Errorf("teemillgo: list order imports: %w", err)
+	}
+	return ListOrderImportsResult{Imports: out.Imports, NextPageToken: out.NextPageToken}, nil
+}
+
+// GetOrderImport fetches the latest status and summary for a single order
+// import.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) GetOrderImport(ctx context.Context, importID string) (OrderImport, error) {
+	var out OrderImport
+	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/orders/imports/" + importID}, &out); err != nil {
+		return OrderImport{}, fmt.Errorf("teemillgo: get order import: %w", err)
+	}
+	return out, nil
+}
+
+// OrderImportError describes one error encountered while processing an
+// order import group.
+type OrderImportError struct {
+	Code          string `json:"code"`
+	Message       string `json:"message"`
+	FieldPath     string `json:"fieldPath,omitempty"`
+	SKU           string `json:"sku,omitempty"`
+	SuggestedFix  string `json:"suggestedFix,omitempty"`
+	ReferenceCode string `json:"referenceCode,omitempty"`
+}
+
+// OrderImportGroup is one merchant-reference group (i.e. one prospective
+// order) within a bulk order import, and its processing outcome. Status is
+// one of: pending, processing, success, failed, cancelled.
+type OrderImportGroup struct {
+	ID                string `json:"id"`
+	Status            string `json:"status"`
+	MerchantReference string `json:"merchantReference,omitempty"`
+	// ResultReference is a URI reference to the order this group created.
+	// Only present when Status is "success".
+	ResultReference string             `json:"resultReference,omitempty"`
+	Message         string             `json:"message,omitempty"`
+	RowsCount       int                `json:"rowsCount"`
+	SKUs            []string           `json:"skus"`
+	Errors          []OrderImportError `json:"errors"`
+	CreatedAt       string             `json:"createdAt,omitempty"`
+	StartedAt       string             `json:"startedAt,omitempty"`
+	FinishedAt      string             `json:"finishedAt,omitempty"`
+}
+
+// ListOrderImportGroupsRequest paginates ListOrderImportGroups. Zero
+// values are omitted from the request (PageSize defaults to 25
+// server-side, max 100).
+type ListOrderImportGroupsRequest struct {
+	PageToken int
+	PageSize  int
+}
+
+// ListOrderImportGroupsResult is one page of ListOrderImportGroups
+// results.
+type ListOrderImportGroupsResult struct {
+	Groups        []OrderImportGroup
+	NextPageToken *int
+}
+
+// ListOrderImportGroups lists group-level outcomes for a specific order
+// import. Each group represents one order from the CSV, grouped by
+// merchant reference.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) ListOrderImportGroups(ctx context.Context, importID string, req ListOrderImportGroupsRequest) (ListOrderImportGroupsResult, error) {
+	query := url.Values{}
+	if req.PageToken != 0 {
+		query.Set("pageToken", strconv.Itoa(req.PageToken))
+	}
+	if req.PageSize != 0 {
+		query.Set("pageSize", strconv.Itoa(req.PageSize))
+	}
+	var out struct {
+		Groups        []OrderImportGroup `json:"groups"`
+		NextPageToken *int               `json:"nextPageToken"`
+	}
+	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/orders/imports/" + importID + "/groups", query: query}, &out); err != nil {
+		return ListOrderImportGroupsResult{}, fmt.Errorf("teemillgo: list order import groups: %w", err)
+	}
+	return ListOrderImportGroupsResult{Groups: out.Groups, NextPageToken: out.NextPageToken}, nil
+}
+
+// GetOrder fetches a single order by ID.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) GetOrder(ctx context.Context, orderID string) (OrderSummary, error) {
+	var out OrderSummary
+	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/orders/" + orderID}, &out); err != nil {
+		return OrderSummary{}, err
+	}
+	return out, nil
+}
+
+// DeleteOrder cancels an order, if it has not yet started processing.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) DeleteOrder(ctx context.Context, orderID string) error {
+	if err := c.do(ctx, requestSpec{method: "DELETE", path: "/v1/orders/" + orderID}, nil); err != nil {
+		return fmt.Errorf("teemillgo: delete order: %w", err)
+	}
+	return nil
+}
+
+// RetryOrderPlatformPayment retries a failed platform payment for an
+// order, so fulfillment can proceed.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) RetryOrderPlatformPayment(ctx context.Context, orderID string) (OrderSummary, error) {
+	var out OrderSummary
+	if err := c.do(ctx, requestSpec{method: "POST", path: "/v1/orders/" + orderID + "/retryPlatformPayment"}, &out); err != nil {
+		return OrderSummary{}, fmt.Errorf("teemillgo: retry order platform payment: %w", err)
+	}
+	return out, nil
+}
+
+// GetOrderInvoice downloads the PDF invoice for an order.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) GetOrderInvoice(ctx context.Context, orderID string) ([]byte, error) {
+	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/orders/" + orderID + "/invoice"})
+	if err != nil {
+		return nil, fmt.Errorf("teemillgo: get order invoice: %w", err)
+	}
+	return body, nil
 }
