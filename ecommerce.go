@@ -12,6 +12,16 @@ import "context"
 // /api/v1 prefix (unlike Drive, there's no known prefix quirk here) — used
 // as-is. None of these methods have been exercised against the live PodOS
 // API.
+//
+// IMPORTANT SECURITY SCHEME MISMATCH: docs/ecommerce.yaml declares
+// BearerAuth (Authorization: Bearer <token>), but Client.do() sends the
+// same raw Authorization: <apiKey> header as all other API families
+// (drive.go, orders.go, productcatalog.go), matching their api-key schemes.
+// This is a known mismatch. If/when these methods are first exercised
+// against the live API, expect 401 responses if PodOS enforces the Bearer
+// prefix. Resolving it would require either a per-family auth override on
+// Client/requestSpec, or a caller-supplied token that already includes the
+// "Bearer " prefix.
 
 // EcommerceAttribute is a name/value attribute (e.g. Colour, Size) that
 // defines a product variant.
