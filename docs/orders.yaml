@@ -1,0 +1,2357 @@
+openapi: 3.0.3
+x-podos-group: orders
+x-podos-integrations:
+  - orders
+x-internal: false
+x-podos-internal: false
+info:
+  version: 1.31.1
+  title: Orders
+  description: Use this API to create and retrieve updates for print-on-demand orders. Use it to request fulfillment for variants of products attached to the given project. You can fetch details and references to these products and variants from the Product Catalog API.
+  contact:
+    name: PodOS Support
+    url: 'https://podos.io'
+  license:
+    name: PodOS
+    url: 'https://podos.io'
+servers:
+  - url: 'https://api.localhost:8080'
+    description: Development
+  - url: 'https://api.podos.io'
+    description: Production
+tags:
+  - name: Orders
+paths:
+  /v1/orders:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Fields'
+    post:
+      operationId: createOrder
+      description: Creates a new order for the provided variants. You can fetch details and references to the given project's variants from the Product Catalog API.
+      summary: Create order
+      requestBody:
+        $ref: '#/components/requestBodies/CreateOrder'
+      responses:
+        '201':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-internal: false
+    get:
+      operationId: getOrders
+      description: 'Lists all orders placed on this project, paginated into configurable chunks.'
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/IDs'
+        - $ref: '#/components/parameters/Statuses'
+        - $ref: '#/components/parameters/Fields'
+        - $ref: '#/components/parameters/Start'
+        - $ref: '#/components/parameters/End'
+        - $ref: '#/components/parameters/DateFilterType'
+      summary: List orders
+      responses:
+        '200':
+          $ref: '#/components/responses/Orders'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-internal: false
+  /v1/orders/export:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: exportOrders
+      description: Export orders as a CSV file
+      parameters:
+        - $ref: '#/components/parameters/StartRequired'
+        - $ref: '#/components/parameters/End'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/DateFilterType'
+      summary: Export orders
+      responses:
+        '200':
+          description: Returns the CSV export
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: 'Export started. When complete, the export will be available for download from a notification within PodOS Dashboard.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: A message describing the export status
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConflictResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+  /v1/orders/imports:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    post:
+      operationId: importOrders
+      description: Initiates an order import from a CSV file. The import is processed asynchronously. Use the returned `importId` with the GET endpoints to track progress.
+      summary: Import orders
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV file containing order data
+              required:
+                - file
+      responses:
+        '202':
+          $ref: '#/components/responses/ImportOrdersResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+    get:
+      operationId: listOrderImports
+      description: 'Lists recent order imports for this project, ordered by most recent first.'
+      summary: List order imports
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/ImportPageSize'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrderImports'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+  '/v1/orders/imports/{importId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      operationId: getOrderImport
+      description: Gets the latest status and summary for an order import.
+      summary: Get order import
+      responses:
+        '200':
+          $ref: '#/components/responses/OrderImport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+  '/v1/orders/imports/{importId}/groups':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      operationId: listOrderImportGroups
+      description: Lists group-level outcomes for a specific order import. Each group represents one order from the CSV (grouped by merchant reference).
+      summary: List order import groups
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/ImportPageSize'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrderImportGroups'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+  '/v1/orders/{orderId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/OrderId'
+      - $ref: '#/components/parameters/Fields'
+    get:
+      operationId: getOrder
+      description: Get an order by a given ID.
+      summary: Get order
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-internal: false
+    delete:
+      operationId: cancelOrder
+      description: Cancels an order if it has not yet started processing.
+      summary: Cancel order
+      responses:
+        '204':
+          description: Order has been cancelled
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-internal: false
+  '/v1/orders/{orderId}/confirm':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/OrderId'
+      - $ref: '#/components/parameters/Fields'
+    post:
+      operationId: confirmOrder
+      description: 'Confirms an order, and submits it as ready to take payment and begin processing.'
+      summary: Confirm order
+      requestBody:
+        $ref: '#/components/requestBodies/ConfirmOrder'
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/ConfirmOrderValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-internal: false
+  '/v1/orders/{orderId}/retryPlatformPayment':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/OrderId'
+      - $ref: '#/components/parameters/Fields'
+    post:
+      operationId: retryPlatformPayment
+      description: 'Retries failed platform payment, so fulfillment can proceed.'
+      summary: Retry platform payment
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+  '/v1/orders/{orderId}/invoice':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: downloadInvoice
+      description: Download an order invoice.
+      summary: Download order invoice
+      responses:
+        '200':
+          $ref: '#/components/responses/DownloadInvoice'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Orders
+      x-podos-internal: true
+components:
+  parameters:
+    Project:
+      name: project
+      description: The project identifier to scope the request to.
+      in: query
+      required: true
+      schema:
+        type: string
+        example: example-project-417123
+    OrderId:
+      name: orderId
+      description: Unique identifier of an order
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ImportId:
+      name: importId
+      description: Unique identifier of an order import
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ImportPageSize:
+      name: pageSize
+      description: 'Max page size for import endpoints. This is the maximum that will be returned, but it might be smaller.'
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 25
+        minimum: 1
+        maximum: 100
+    PageToken:
+      name: pageToken
+      description: Page reference token
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PageSize:
+      name: pageSize
+      description: 'Max page size. This is the maximum page size that will be returned, but it might be smaller.'
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 1000
+    Search:
+      name: search
+      description: |
+        Search expression for listing orders. Supports free text and structured filter tags in the same string.
+
+        **Free text** — words without a `key:value` shape match order reference, customer name, and email.
+
+        **Filter tags** — use `key:value` tokens (space-separated). Available filters and allowed values are returned on each list response in `meta.filters`; only keys present there are valid for your project.
+          * `status:<code>` — filter by order status (allowed values in `meta.filters.status`)
+          * `vatRegistered:<yes|no>` — filter by whether a billing VAT number was provided; only `vatRegistered:yes` and `vatRegistered:no` are valid
+          * `sources:<code>` — filter by order source (allowed values in `meta.filters.sources`)
+
+        Combine both: `status:paid vatRegistered:yes sources:shopify smith@example.com`
+      example: 'status:paid vatRegistered:yes sources:shopify smith@example.com'
+      in: query
+      required: false
+      schema:
+        type: string
+    Fields:
+      name: fields
+      description: 'Specifies which fields to return, separated by commas'
+      in: query
+      required: false
+      schema:
+        type: string
+    IDs:
+      name: ids
+      description: Filter to specific order IDs. Only orders matching these IDs will be returned.
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Id'
+    Statuses:
+      name: statuses
+      description: Filter by order status. Only orders matching one of the given statuses will be returned.
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Status'
+    Start:
+      name: start
+      description: Start of date range filter. Which date field this applies to is controlled by the `dateFilterType` parameter.
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+        example: '2025-01-01T00:00:00Z'
+    StartRequired:
+      name: start
+      description: Start of the date range to filter by when orders were placed.
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date-time
+        example: '2025-01-01T00:00:00Z'
+    End:
+      name: end
+      description: End of date range filter. Which date field this applies to is controlled by the `dateFilterType` parameter.
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+        example: '2025-12-31T23:59:59Z'
+    DateFilterType:
+      name: dateFilterType
+      description: Specifies the type of date range filter to apply. Determines which date field the `start` and `end` fields should query.
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - createdAt
+          - updatedAt
+          - paidAt
+          - statusChangedAt
+          - completedAt
+          - refundedAt
+          - quoteAt
+        default: createdAt
+  requestBodies:
+    CreateOrder:
+      description: Create Order schema
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CreateOrder'
+          examples:
+            default:
+              value:
+                merchantReference: STORE-ORD-12345
+                contactInformation:
+                  email: john-smith@example.com
+                  phone: '+447700900077'
+                shippingAddress:
+                  contactName: John Smith
+                  company: ''
+                  line1: 35 South St
+                  line2: ''
+                  city: Newport
+                  postalCode: PO30 1JE
+                  country: GB
+                  state: Isle of Wight
+                customsInformation:
+                  preRegistrationType: IOSS
+                  preRegistrationNumber: IM0123456789
+                  vatNumber: GB123456789
+                  eoriNumber: GB123456789000
+                items:
+                  - variantRef: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                    quantity: 1
+                    recipientCost:
+                      amount: '20.00'
+                      currencyCode: GBP
+                  - variantRef: 'https://api.podos.io/v1/catalog/variants/05745850-2eb4-43ce-8fc2-761e263af26e'
+                    quantity: 1
+                    recipientCost:
+                      amount: '20.00'
+                      currencyCode: GBP
+                preferredFulfillers:
+                  - c6215679-6cd3-11ed-a9b4-4201c0a8a0e3
+                  - e4b82a19-7f36-4d5c-b091-8c3e5a7d2f10
+    ConfirmOrder:
+      description: 'Confirm an order by specifying shipping methods for each fulfillment. This submits the order for payment processing and production. Orders should be confirmed promptly after creation — the longer an order remains unconfirmed, the greater the chance that stock availability changes. If stock is no longer available at the time of confirmation, the request will fail and you will need to create a new order.'
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            title: ConfirmOrderRequest
+            required:
+              - fulfillments
+            properties:
+              fulfillments:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfirmOrderFulfillment'
+          examples:
+            default:
+              value:
+                fulfillments:
+                  - fulfillmentId: 0f53cbf6-f817-4ebe-bc81-a1addc53b6a2
+                    shippingMethodId: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+                  - fulfillmentId: 6ddadf35-5396-4a09-bf58-e4517e9dde9b
+                    shippingMethodId: a1fd9718-6135-4e4c-a885-4d5d1bf37ee4
+  responses:
+    Order:
+      description: Order schema
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Order'
+          examples:
+            default:
+              $ref: '#/components/examples/ExtendedOrderExample'
+    Orders:
+      description: List of orders and pagination metadata
+      content:
+        application/json:
+          schema:
+            type: object
+            title: OrdersResponse
+            properties:
+              orders:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+              meta:
+                description: 'Metadata about the orders list, including available filters.'
+                type: object
+                additionalProperties: false
+                properties:
+                  filters:
+                    $ref: '#/components/schemas/OrdersListMetaFilters'
+                required:
+                  - filters
+              nextPageToken:
+                type: integer
+                description: The token referencing the next page number
+                nullable: true
+            required:
+              - orders
+              - meta
+              - nextPageToken
+          examples:
+            default:
+              $ref: '#/components/examples/Orders'
+    ImportOrdersResponse:
+      description: CSV file was accepted; orders will be imported asynchronously.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              importId:
+                allOf:
+                  - $ref: '#/components/schemas/Id'
+                description: 'Unique identifier of the created import. Use this with the GET /v1/orders/imports/{importId} endpoint to track progress.'
+    OrderImports:
+      description: Paginated list of order imports and their status summaries.
+      content:
+        application/json:
+          schema:
+            type: object
+            title: OrderImportsResponse
+            properties:
+              imports:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderImport'
+              nextPageToken:
+                type: integer
+                nullable: true
+          examples:
+            default:
+              value:
+                imports:
+                  - importId: 13ba26b5-aeb7-44ec-bb40-cc10ff03b07b
+                    status: completedPartial
+                    counts:
+                      total: 5
+                      pending: 0
+                      processing: 0
+                      success: 3
+                      failed: 2
+                      cancelled: 0
+                      completed: 5
+                    createdAt: '2025-06-01T10:00:00Z'
+                    cancelledAt: null
+                    startedAt: '2025-06-01T10:00:05Z'
+                    finishedAt: '2025-06-01T10:02:30Z'
+                nextPageToken: 2
+    OrderImport:
+      description: Summary status for a single order import.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrderImport'
+          examples:
+            default:
+              value:
+                importId: 13ba26b5-aeb7-44ec-bb40-cc10ff03b07b
+                status: processing
+                counts:
+                  total: 10
+                  pending: 3
+                  processing: 2
+                  success: 4
+                  failed: 1
+                  cancelled: 0
+                  completed: 5
+                createdAt: '2025-06-01T10:00:00Z'
+                cancelledAt: null
+                startedAt: '2025-06-01T10:00:05Z'
+                finishedAt: null
+    OrderImportGroups:
+      description: Paginated group-level outcomes for an order import.
+      content:
+        application/json:
+          schema:
+            type: object
+            title: OrderImportGroupsResponse
+            properties:
+              groups:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderImportGroup'
+              nextPageToken:
+                type: integer
+                nullable: true
+          examples:
+            default:
+              value:
+                groups:
+                  - id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                    status: success
+                    merchantReference: STORE-ORD-12345
+                    resultReference: 'https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e'
+                    message: Order imported successfully.
+                    rowsCount: 2
+                    skus:
+                      - BLK-TEE-M
+                      - WHT-TEE-L
+                    errors: []
+                    createdAt: '2025-06-01T10:00:00Z'
+                    startedAt: '2025-06-01T10:00:05Z'
+                    finishedAt: '2025-06-01T10:00:12Z'
+                  - id: b2c3d4e5-f6a7-8901-bcde-f12345678901
+                    status: failed
+                    merchantReference: STORE-ORD-12346
+                    resultReference: null
+                    message: 'Variant not found for sku: [INVALID-SKU]'
+                    rowsCount: 1
+                    skus:
+                      - INVALID-SKU
+                    errors:
+                      - code: VARIANT_NOT_FOUND
+                        message: 'Variant not found for sku: [INVALID-SKU]'
+                        fieldPath: items.sku
+                        sku: INVALID-SKU
+                        suggestedFix: Check the SKU exists in your product catalog and belongs to this project.
+                        referenceCode: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                    createdAt: '2025-06-01T10:00:00Z'
+                    startedAt: '2025-06-01T10:00:13Z'
+                    finishedAt: '2025-06-01T10:00:15Z'
+                nextPageToken: null
+    DownloadInvoice:
+      description: The invoice PDF
+      content:
+        application/pdf:
+          schema:
+            type: string
+            format: binary
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotAuthorised:
+      description: Not authorised to access this resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Forbidden — you do not have permission to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ConflictResponse:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ConfirmOrderValidationError:
+      description: |
+        Failed validation for the confirm request. When the error relates to item fulfillment
+        issues (e.g. stock or availability problems), the response includes an `errors` array
+        with details on each affected item.
+      content:
+        application/json:
+          schema:
+            type: object
+            title: ConfirmOrderValidationError
+            properties:
+              code:
+                type: string
+                enum:
+                  - BAD_REQUEST
+                  - PAYMENT_FAILED
+                  - CONFLICT
+                  - ACTION_REQUIRED
+              message:
+                type: string
+              errors:
+                type: array
+                description: |
+                  Present when one or more items cannot be fulfilled. Each entry describes
+                  a specific item and why it cannot be fulfilled, with a `code` that determines
+                  the error type. See `StockUnavailableError` and `ProductUnavailableError` schemas.
+                items:
+                  $ref: '#/components/schemas/StockConflictError'
+            required:
+              - code
+              - message
+          examples:
+            fulfillmentError:
+              summary: Single item with limited stock
+              value:
+                code: BAD_REQUEST
+                message: Organic Cotton T-Shirt has limited stock (3 available). Please review available quantities and create a new order to try again.
+                errors:
+                  - code: STOCK_UNAVAILABLE
+                    message: Organic Cotton T-Shirt has limited stock (3 available).
+                    productTitle: Organic Cotton T-Shirt
+                    variantId: 9251b9b5-6cb3-4f47-8274-a78738f3a609
+                    variantRef: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                    requestedQuantity: 5
+                    availableQuantity: 3
+                    shortage: 2
+            multipleFulfillmentErrors:
+              summary: Multiple items unavailable
+              value:
+                code: BAD_REQUEST
+                message: Organic Cotton T-Shirt has limited stock (3 available). Please review available quantities and create a new order to try again. (and 1 more error)
+                errors:
+                  - code: STOCK_UNAVAILABLE
+                    message: Organic Cotton T-Shirt has limited stock (3 available).
+                    productTitle: Organic Cotton T-Shirt
+                    variantId: 9251b9b5-6cb3-4f47-8274-a78738f3a609
+                    variantRef: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                    requestedQuantity: 5
+                    availableQuantity: 3
+                    shortage: 2
+                  - code: PRODUCT_UNAVAILABLE
+                    message: Hoodie is currently unavailable.
+                    productTitle: Hoodie
+                    variantId: 05745850-2eb4-43ce-8fc2-761e263af26e
+                    variantRef: 'https://api.podos.io/v1/catalog/variants/05745850-2eb4-43ce-8fc2-761e263af26e'
+                    requestedQuantity: 2
+                    availableQuantity: 0
+                    shortage: 2
+            paymentError:
+              summary: Payment failed
+              value:
+                code: PAYMENT_FAILED
+                message: Payment could not be processed.
+    ServerError:
+      description: Unknown server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    Id:
+      type: string
+      title: Identifier
+      description: Unique object identifier
+      format: uuid
+    Ref:
+      type: string
+      title: Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e'
+      format: uri
+    VariantRef:
+      type: string
+      title: VariantReference
+      description: A reference to the variant being ordered
+      example: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+      format: uri
+    OrderImportStatus:
+      type: string
+      title: OrderImportStatus
+      description: |
+        The lifecycle status of an order import:
+        - `queued` — Import has been accepted but no groups have started processing yet
+        - `processing` — One or more groups are currently being processed
+        - `completedSuccess` — All groups were imported successfully
+        - `completedPartial` — Some groups succeeded but others failed or were cancelled
+        - `completedFailed` — All groups failed or were cancelled, with none succeeding
+        - `cancelled` — The entire import was cancelled before completion
+      enum:
+        - queued
+        - processing
+        - completedSuccess
+        - completedPartial
+        - completedFailed
+        - cancelled
+    OrderImport:
+      type: object
+      title: OrderImport
+      description: 'Represents a bulk order import job, tracking the progress and outcome of importing orders from a CSV file.'
+      properties:
+        importId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of this import job.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/OrderImportStatus'
+          description: The current lifecycle status of this import.
+        counts:
+          type: object
+          description: Counts of import groups in each processing state.
+          title: OrderImportCounts
+          properties:
+            total:
+              type: integer
+            pending:
+              type: integer
+            processing:
+              type: integer
+            success:
+              type: integer
+            failed:
+              type: integer
+            cancelled:
+              type: integer
+            completed:
+              type: integer
+          required:
+            - total
+            - pending
+            - processing
+            - success
+            - failed
+            - cancelled
+            - completed
+        createdAt:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: The timestamp when the import was created.
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when the import was cancelled. Null if the import has not been cancelled.
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when the import started processing. Null if processing has not yet begun.
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when the import finished processing. Null if processing has not yet completed.
+      required:
+        - importId
+        - status
+        - counts
+        - createdAt
+    OrderImportGroupStatus:
+      type: string
+      title: OrderImportGroupStatus
+      description: |
+        The lifecycle status of a single group (order) within an import:
+        - `pending` — Group is queued and has not started processing
+        - `processing` — Group is currently being processed
+        - `success` — Order was created and confirmed successfully
+        - `failed` — Order creation or confirmation failed
+        - `cancelled` — Group was cancelled (e.g. parent import was cancelled)
+      enum:
+        - pending
+        - processing
+        - success
+        - failed
+        - cancelled
+    OrderImportGroup:
+      type: object
+      title: OrderImportGroup
+      description: 'A single group (order) within a bulk import, representing one merchant reference and its processing outcome.'
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: Unique identifier for this import group.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/OrderImportGroupStatus'
+          description: The current lifecycle status of this import group.
+        merchantReference:
+          type: string
+          description: The merchant reference from the CSV rows belonging to this group.
+          nullable: true
+        resultReference:
+          type: string
+          description: A URI reference to the order created by this group. Only present when the group status is `success`.
+          nullable: true
+          format: uri
+          example: 'https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e'
+        message:
+          type: string
+          description: A human-readable message describing the outcome of this group.
+          nullable: true
+        rowsCount:
+          type: integer
+          description: The number of CSV rows that belong to this group.
+        skus:
+          type: array
+          description: The distinct SKUs referenced by rows in this group.
+          items:
+            type: string
+        errors:
+          type: array
+          description: Errors encountered while processing this group. Empty when the group succeeded.
+          items:
+            $ref: '#/components/schemas/OrderImportError'
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when this group was created. Null if not yet set.
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when this group started processing. Null if processing has not yet begun.
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The timestamp when this group finished processing. Null if processing has not yet completed.
+      required:
+        - id
+        - status
+        - rowsCount
+        - skus
+        - errors
+    OrderImportErrorCode:
+      type: string
+      title: OrderImportErrorCode
+      description: |
+        Machine-readable error code identifying the type of import failure:
+        - `VARIANT_NOT_FOUND` — The SKU does not match any variant in the project's catalog
+        - `MISSING_SKU` — A required SKU field was empty or missing
+        - `PRODUCT_UNAVAILABLE` — A product variant cannot be fulfilled by the factory
+        - `STOCK_UNAVAILABLE` — Insufficient stock is available for the requested quantity
+        - `SHIPPING_METHOD_UNAVAILABLE` — No shipping methods are available for the fulfillment
+        - `SHIPPING_COUNTRY_REQUIRED` — The shipping country field was missing
+        - `SHIPPING_COUNTRY_INVALID` — The shipping country code is invalid or unsupported
+        - `CUSTOMS_EORI_INVALID` — The EORI number format is invalid
+        - `TRANSIENT_SYSTEM_ERROR` — A temporary system issue occurred; the import may succeed on retry
+        - `IMPORT_FAILED` — A general import failure that does not match a more specific code
+      enum:
+        - VARIANT_NOT_FOUND
+        - MISSING_SKU
+        - PRODUCT_UNAVAILABLE
+        - STOCK_UNAVAILABLE
+        - SHIPPING_METHOD_UNAVAILABLE
+        - SHIPPING_COUNTRY_REQUIRED
+        - SHIPPING_COUNTRY_INVALID
+        - CUSTOMS_EORI_INVALID
+        - TRANSIENT_SYSTEM_ERROR
+        - IMPORT_FAILED
+    OrderImportError:
+      type: object
+      title: OrderImportError
+      description: 'An error encountered while processing an import group, including a machine-readable code and human-readable message.'
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/OrderImportErrorCode'
+          description: A machine-readable error code identifying the type of import failure.
+        message:
+          type: string
+          description: A human-readable description of the error.
+        fieldPath:
+          type: string
+          description: Dot-notation path to the field that caused the error (e.g. `items.sku`).
+          nullable: true
+        sku:
+          type: string
+          description: 'The SKU that triggered the error, if applicable.'
+          nullable: true
+        suggestedFix:
+          type: string
+          description: A human-readable suggestion for how to resolve the error.
+          nullable: true
+        referenceCode:
+          type: string
+          description: 'A unique reference code for this error occurrence, useful for support enquiries.'
+          format: uuid
+          nullable: true
+      required:
+        - code
+        - message
+    Order:
+      type: object
+      title: Order
+      description: 'Represents a print-on-demand order placed on a project. An order contains items, fulfillment details, pricing, and status tracking.'
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the order.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this order resource.
+        status:
+          description: The current status of the order.
+          allOf:
+            - $ref: '#/components/schemas/Status'
+        contactInformation:
+          type: object
+          title: ContactInformation
+          required:
+            - email
+          description: 'Order recipient contact information, used only for courier tracking/updates.'
+          properties:
+            email:
+              type: string
+              description: Email address for delivery notifications.
+              format: email
+              example: john-smith@example.com
+              maxLength: 191
+            phone:
+              type: string
+              description: Phone number for courier contact. Include the country code.
+              maxLength: 100
+              nullable: true
+              example: '+447700900077'
+        paymentMethod:
+          type: object
+          description: The payment method used for this order.
+          additionalProperties: false
+          properties:
+            type:
+              type: string
+              description: The type of payment method used.
+              nullable: true
+              example: card
+        shippingAddress:
+          description: The address the order will be shipped to.
+          allOf:
+            - $ref: '#/components/schemas/Address'
+        vatNumber:
+          type: string
+          description: The customer's VAT registration number for B2B orders.
+          maxLength: 25
+          example: GB123456789
+        customsInformation:
+          type: object
+          title: CustomsInformation
+          description: Customs and tax registration details for international shipments.
+          properties:
+            preRegistrationType:
+              type: string
+              description: The type of tax pre-registration (e.g. IOSS for EU imports).
+              maxLength: 20
+              example: IOSS
+            preRegistrationNumber:
+              type: string
+              description: The pre-registration number associated with the registration type.
+              maxLength: 20
+              example: IM0123456789
+            vatNumber:
+              type: string
+              description: The shipper's VAT registration number.
+              maxLength: 20
+              example: GB123456789
+            eoriNumber:
+              type: string
+              description: The shipper's EORI number for customs declarations.
+              maxLength: 20
+              example: GB123456789000
+        createdAt:
+          description: When the order was created.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        updatedAt:
+          description: When the order was last updated.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        statusChangedAt:
+          description: When the order status last changed.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        merchantReference:
+          type: string
+          nullable: true
+          maxLength: 36
+          description: 'Your own reference for this order, such as an order number from your storefront.'
+          example: STORE-ORD-12345
+        fulfillments:
+          type: array
+          description: The fulfillment groups for this order. Each fulfillment represents a package that will be shipped separately.
+          minItems: 0
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Fulfillment'
+          readOnly: true
+        items:
+          type: array
+          description: The line items included in this order.
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        totalPrice:
+          description: The total price of the order including tax and after discounts.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        taxPrice:
+          description: The total tax amount for the order.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        subtotalPrice:
+          description: The net items price excluding tax and before discounts.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        discountPrice:
+          description: The total discount amount applied to the order.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        coupon:
+          description: 'The coupon applied to the order, if any.'
+          allOf:
+            - $ref: '#/components/schemas/Coupon'
+        shippingPrice:
+          description: The total shipping cost for the order.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        origin:
+          type: object
+          title: Origin
+          description: 'The marketing or acquisition source of the order, such as `facebook_cpc`, `google_cpc`, or `organic`.'
+          properties:
+            code:
+              type: string
+              description: 'A short identifier for the acquisition source, such as `facebook_cpc`, `google_cpc`, `instagram_cpc`, or `organic`.'
+            isPaid:
+              type: boolean
+              description: Whether this origin represents paid advertising traffic.
+        statusHistory:
+          type: array
+          title: StatusHistory
+          description: A chronological list of status changes for this order.
+          items:
+            type: object
+            title: StatusHistoryItem
+            properties:
+              status:
+                $ref: '#/components/schemas/Status'
+              createdAt:
+                $ref: '#/components/schemas/Timestamp'
+        paymentAttempts:
+          type: array
+          title: PaymentAttempts
+          description: A list of payment attempts made for this order.
+          items:
+            type: object
+            title: PaymentAttempt
+            properties:
+              paymentProvider:
+                type: string
+                description: The payment provider used.
+                enum:
+                  - stripe
+                  - paypal
+                  - wallet
+              status:
+                type: string
+                description: The outcome of the payment attempt.
+                enum:
+                  - success
+                  - failed
+                  - pending
+                  - cancelled
+              transactionId:
+                type: string
+                description: The transaction ID from the payment provider.
+                nullable: true
+              message:
+                type: string
+                description: A human-readable message describing the payment result.
+              createdAt:
+                $ref: '#/components/schemas/Timestamp'
+      required:
+        - contactInformation
+        - shippingAddress
+        - items
+    OrderItem:
+      type: object
+      title: OrderItem
+      description: 'A line item in an order, representing a specific product variant and quantity.'
+      required:
+        - variantRef
+        - quantity
+      properties:
+        id:
+          description: Unique identifier for this order item.
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        variantRef:
+          allOf:
+            - $ref: '#/components/schemas/VariantRef'
+          description: A reference to the product variant being ordered.
+        options:
+          allOf:
+            - $ref: '#/components/schemas/OrderItemOptions'
+          description: 'The variant attributes (e.g. Colour, Size) for this line item.'
+        quantity:
+          type: integer
+          description: The number of units of this variant to order.
+          minimum: 1
+          maximum: 10000
+          example: 1
+        name:
+          type: string
+          description: The display name of the product.
+          example: Organic Cotton T-Shirt
+          readOnly: true
+        images:
+          type: array
+          description: Product images associated with this item.
+          items:
+            $ref: '#/components/schemas/Image'
+          readOnly: true
+        totalPrice:
+          description: The total price for this line item including tax and after discounts.
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        taxPrice:
+          description: The tax amount for this line item. This is an estimate until the order has been confirmed.
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        subtotalPrice:
+          description: 'The net price for this line item, excluding tax and before discounts.'
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        discountPrice:
+          description: The discount amount applied to this line item.
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        recipientCost:
+          description: The price you charged the recipient for each item. Highly recommended for international orders as it aids customs declarations.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+    Fulfillment:
+      type: object
+      title: Fulfillment
+      description: 'A fulfillment group within an order. Each fulfillment represents a package that will be shipped separately, potentially from a different fulfiller.'
+      properties:
+        id:
+          description: Unique identifier for this fulfillment.
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        status:
+          description: The current status of this fulfillment.
+          allOf:
+            - $ref: '#/components/schemas/Status'
+        fulfiller:
+          type: object
+          title: Fulfiller
+          description: The fulfiller that will produce and ship this package.
+          additionalProperties: false
+          properties:
+            id:
+              description: Unique identifier of the fulfiller.
+              allOf:
+                - $ref: '#/components/schemas/Id'
+            location:
+              type: object
+              title: FulfillerLocation
+              description: The geographic location of the fulfiller.
+              additionalProperties: false
+              properties:
+                city:
+                  type: string
+                  description: The city where the fulfiller is located.
+                  maxLength: 100
+                  nullable: true
+                  example: East Cowes
+                country:
+                  type: string
+                  description: The country code where the fulfiller is located (ISO 3166-1 alpha-2).
+                  maxLength: 2
+                  nullable: true
+                  example: GB
+            canFulfillImmediately:
+              type: boolean
+              description: Whether the fulfiller has the stock and capacity to begin processing immediately.
+              nullable: true
+        items:
+          type: array
+          description: The items included in this fulfillment package.
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            title: FulfillmentItem
+            properties:
+              id:
+                description: Unique identifier for this fulfillment item.
+                allOf:
+                  - $ref: '#/components/schemas/Id'
+              itemId:
+                description: The ID of the order item being fulfilled.
+                allOf:
+                  - $ref: '#/components/schemas/Id'
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 10000
+                description: The number of units of this item included in the fulfillment.
+        tracking:
+          type: object
+          title: OrderTracking
+          description: Shipment tracking information. Available once the fulfillment has been dispatched.
+          nullable: true
+          properties:
+            courier:
+              type: string
+              description: The name of the courier service.
+              example: Royal Mail
+            code:
+              type: string
+              description: The tracking code provided by the courier.
+              maxLength: 255
+              example: AA123456789GB
+            url:
+              type: string
+              description: A URL to track the shipment on the courier's website.
+              format: uri
+              maxLength: 255
+              example: 'https://www.royalmail.com/track-your-item'
+        shippingMethod:
+          description: The shipping method currently assigned to this fulfillment.
+          allOf:
+            - $ref: '#/components/schemas/ShippingMethod'
+        availableShippingMethods:
+          type: array
+          description: Shipping methods available for this fulfillment. Use one of these IDs when confirming the order.
+          minItems: 0
+          items:
+            $ref: '#/components/schemas/ShippingMethod'
+        packageWeight:
+          type: number
+          description: The estimated weight of the package in grams.
+          maximum: 999999.99
+          example: 220
+        platformRef:
+          description: Reference to the source platform of this fulfillment.
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+        frozen:
+          type: boolean
+          description: Whether the fulfillment is frozen. This will prevent the fulfillment from being picked.
+          readOnly: true
+        frozenReasons:
+          type: array
+          description: |
+            List of reason codes why this fulfillment is frozen.
+            - `moderation` - Held for content moderation review.
+            - `internal_screen_print` - Awaiting internal screen print processing.
+            - `manual` - Manually frozen by a user.
+            - `client_credit_control` - The client is under credit control.
+            - `factory_credit_control` - The factory fulfilling the order is under credit control.
+            - `billing_failed` - Payment for this order failed.
+            - `pickface_flagged` - Flagged on the pickface for review.
+            - `flow_frozen` - Frozen by internal production flow handling.
+            - `fraud` - Frozen due to fraud checks.
+          readOnly: true
+          items:
+            type: string
+            enum:
+              - moderation
+              - internal_screen_print
+              - manual
+              - client_credit_control
+              - factory_credit_control
+              - billing_failed
+              - pickface_flagged
+              - flow_frozen
+              - fraud
+          example:
+            - client_credit_control
+            - billing_failed
+    ShippingMethod:
+      type: object
+      title: ShippingMethod
+      description: 'A shipping option available for a fulfillment, including delivery estimates and pricing.'
+      properties:
+        id:
+          description: Unique identifier for this shipping method. Use this when confirming a fulfillment.
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          description: The display name of the shipping method.
+          maxLength: 191
+          example: Royal Mail Tracked 24
+        description:
+          type: string
+          description: A brief description of the shipping method's service level.
+          maxLength: 191
+          example: Tracking to delivery point and next-day delivery
+        deliveryEstimates:
+          type: object
+          title: DeliveryEstimates
+          description: Estimated delivery window for this shipping method.
+          properties:
+            isPriority:
+              type: boolean
+              description: 'Whether this is a priority shipping method. Fulfillments with priority methods aim for same-day dispatch when ordered before 1pm, and typically offer faster delivery times.'
+            min:
+              description: The earliest estimated delivery date.
+              allOf:
+                - $ref: '#/components/schemas/Timestamp'
+            max:
+              description: The latest estimated delivery date.
+              allOf:
+                - $ref: '#/components/schemas/Timestamp'
+        totalPrice:
+          description: The total shipping cost including tax.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        taxPrice:
+          description: The tax portion of the shipping cost.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        subtotalPrice:
+          description: 'The net shipping cost, excluding tax and before discounts.'
+          allOf:
+            - $ref: '#/components/schemas/Price'
+        discountPrice:
+          description: Any discount applied to the shipping cost.
+          allOf:
+            - $ref: '#/components/schemas/Price'
+    Price:
+      type: object
+      title: Price
+      description: A monetary value with its currency.
+      properties:
+        amount:
+          type: string
+          description: The monetary amount as a decimal string.
+          example: '12.50'
+        currencyCode:
+          type: string
+          description: ISO 4217 currency code.
+          example: GBP
+    CouponRef:
+      type: string
+      nullable: true
+      title: CouponRef
+      description: 'Reference to the discount. **Note:** Requires the discounts integration to see the reference.'
+      format: uri
+      example: 'https://api.podos.io/v1/discounts/123e4567-e89b-12d3-a456-426614174000'
+    Coupon:
+      type: object
+      title: Coupon
+      nullable: true
+      description: Coupon applied to the order.
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the coupon.
+        code:
+          type: string
+          description: The discount code entered by the customer.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/CouponRef'
+          description: A URI reference to the discount resource. Requires the discounts integration.
+      required:
+        - id
+        - code
+    Address:
+      type: object
+      title: Address
+      description: A postal address for shipping or billing.
+      properties:
+        contactName:
+          type: string
+          description: The full name of the recipient.
+          maxLength: 40
+          example: John Smith
+        company:
+          type: string
+          description: 'The company name, if applicable.'
+          maxLength: 35
+        line1:
+          type: string
+          description: First line of the street address.
+          maxLength: 52
+          example: 35 South St
+        line2:
+          type: string
+          description: 'Second line of the street address (apartment, suite, etc.).'
+          maxLength: 52
+        city:
+          type: string
+          description: The city or town.
+          maxLength: 30
+          example: Newport
+        postalCode:
+          type: string
+          description: The postal or ZIP code.
+          maxLength: 10
+          example: PO30 1JE
+        country:
+          type: string
+          description: Two-letter country code (ISO 3166-1 alpha-2).
+          example: GB
+        state:
+          type: string
+          description: 'The state, province, or region. Required when the country is US, CA, or AU.'
+          maxLength: 35
+          example: Isle of Wight
+      required:
+        - country
+    Status:
+      type: string
+      title: Status
+      description: |
+        The lifecycle status of an order or fulfillment:
+        - `new` — Order has been created but not yet confirmed or paid
+        - `paid` — Payment has been received, awaiting fulfillment
+        - `processing` — Order is being produced or packed
+        - `complete` — Order has been shipped
+        - `refunded` — Order has been refunded
+        - `quote` — Order is a draft quote, not yet submitted
+        - `moderation` — Order is held for review
+      example: paid
+      enum:
+        - new
+        - paid
+        - processing
+        - complete
+        - refunded
+        - quote
+        - moderation
+    VatRegisteredFilterOption:
+      type: string
+      title: VatRegisteredFilterOption
+      description: Whether a billing VAT number was provided.
+      enum:
+        - 'yes'
+        - 'no'
+    OrdersListMetaStatusFilter:
+      type: array
+      title: OrdersListMetaStatusFilter
+      description: |
+        Project-specific subset of the `Status` enum. Use as `status:<code>` search tags; only values listed here are valid for the current project.
+      items:
+        $ref: '#/components/schemas/Status'
+    OrdersListMetaVatRegisteredFilter:
+      type: array
+      title: OrdersListMetaVatRegisteredFilter
+      description: |
+        When present, always lists `yes` and `no` — the only valid values for `vatRegistered:yes` and `vatRegistered:no` search tags. Omitted for projects where VAT registration filtering is not available.
+      items:
+        $ref: '#/components/schemas/VatRegisteredFilterOption'
+    OrdersListMetaSourcesFilter:
+      type: array
+      title: OrdersListMetaSourcesFilter
+      description: |
+        Source codes present on this project's orders (for example `shopify`, `etsy`). Use as `sources:<code>` search tags; only values listed here are valid for the current project. Omitted when the project has no orders with an source.
+      items:
+        type: string
+      example:
+        - amazon
+        - etsy
+    OrdersListMetaFilters:
+      type: object
+      title: OrdersListMetaFilters
+      additionalProperties: false
+      description: |
+        Filters that may be applied via `key:value` tags in the `search` query parameter. Each property name is a filter key; its value lists the allowed options for that filter on this project. Keys omitted from this object are not available for the current project.
+      properties:
+        status:
+          $ref: '#/components/schemas/OrdersListMetaStatusFilter'
+        vatRegistered:
+          $ref: '#/components/schemas/OrdersListMetaVatRegisteredFilter'
+        sources:
+          $ref: '#/components/schemas/OrdersListMetaSourcesFilter'
+    Image:
+      type: object
+      title: Image
+      description: A product image associated with an order item.
+      properties:
+        id:
+          description: Unique identifier for this image.
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        src:
+          type: string
+          description: The URL of the image.
+          format: uri
+          example: 'https://api.podos.io/v1/images/957c4a81-2e5d-4b32-af96-ff0b09364a77'
+        alt:
+          type: string
+          description: Alternative text describing the image content.
+          example: Organic Cotton T-Shirt
+        sortOrder:
+          type: integer
+          description: The display order of this image relative to other images for the same item.
+          example: 1
+    OrderItemOptions:
+      type: array
+      title: Options
+      description: 'Options associated to an order item''s variant, such as color and size.'
+      items:
+        type: object
+        title: Option
+        properties:
+          name:
+            description: Option name
+            type: string
+            maxLength: 255
+          value:
+            description: Option value
+            type: string
+            maxLength: 255
+        required:
+          - name
+          - value
+    CustomsInformation:
+      type: object
+      title: CustomsInformation
+      description: 'Customs information for the order. **Note:** Adding customs information to an order is only compatible with Shipmate at this time'
+      properties:
+        preRegistrationType:
+          type: string
+          description: The type of tax pre-registration (e.g. IOSS for EU imports).
+          title: Pre-registration type
+          enum:
+            - IOSS
+        preRegistrationNumber:
+          type: string
+          description: The pre-registration number associated with the registration type.
+          title: Pre-registration number
+          maxLength: 20
+          example: IM0123456789
+        vatNumber:
+          type: string
+          description: The shipper's VAT registration number.
+          title: The VAT number of the shipper
+          maxLength: 20
+          example: GB123456789
+        eoriNumber:
+          type: string
+          description: The shipper's EORI number for customs declarations.
+          title: The EORI number of the shipper
+          maxLength: 20
+          example: GB123456789000
+    Timestamp:
+      type: string
+      title: Timestamp
+      description: ISO 8601 Timestamp
+      format: date-time
+      example: '2019-02-01T12:47:00Z'
+    StockConflictError:
+      description: An error indicating that one or more items in the order cannot be fulfilled due to stock or product availability issues. Use the 'code' field to determine the specific error type.
+      oneOf:
+        - $ref: '#/components/schemas/StockUnavailableError'
+        - $ref: '#/components/schemas/ProductUnavailableError'
+      discriminator:
+        propertyName: code
+        mapping:
+          STOCK_UNAVAILABLE: '#/components/schemas/StockUnavailableError'
+          PRODUCT_UNAVAILABLE: '#/components/schemas/ProductUnavailableError'
+    StockUnavailableError:
+      type: object
+      title: StockUnavailableError
+      description: The requested quantity exceeds available stock. The item can still be ordered in a smaller quantity.
+      properties:
+        code:
+          type: string
+          description: The error code identifying this as a stock unavailable error.
+          enum:
+            - STOCK_UNAVAILABLE
+        message:
+          type: string
+          description: Human-readable description including the product name and available quantity.
+        productTitle:
+          type: string
+          description: Display name of the product.
+        variantId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the variant with insufficient stock.
+        variantRef:
+          allOf:
+            - $ref: '#/components/schemas/VariantRef'
+          description: A URI reference to the variant with insufficient stock.
+        requestedQuantity:
+          type: integer
+          description: The quantity that was requested in the order.
+        availableQuantity:
+          type: integer
+          description: The quantity currently available for fulfillment.
+          minimum: 1
+        shortage:
+          type: integer
+          description: The difference between requested and available quantity (positive value indicating the deficit).
+      required:
+        - code
+        - message
+        - productTitle
+        - variantId
+        - variantRef
+        - requestedQuantity
+        - availableQuantity
+        - shortage
+    ProductUnavailableError:
+      type: object
+      title: ProductUnavailableError
+      description: 'The item cannot be fulfilled at all — either it is out of stock entirely, or the assigned fulfiller cannot produce it (e.g. missing machinery or variant not configured).'
+      properties:
+        code:
+          type: string
+          description: The error code identifying this as a product unavailable error.
+          enum:
+            - PRODUCT_UNAVAILABLE
+        message:
+          type: string
+          description: Human-readable description including the product name.
+        productTitle:
+          type: string
+          description: Display name of the product.
+        variantId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the unavailable variant.
+        variantRef:
+          allOf:
+            - $ref: '#/components/schemas/VariantRef'
+          description: A URI reference to the unavailable variant.
+        requestedQuantity:
+          type: integer
+          description: The quantity that was requested in the order.
+        availableQuantity:
+          type: integer
+          description: Always 0 for this error type.
+          enum:
+            - 0
+        shortage:
+          type: integer
+          description: 'The full requested quantity, representing the total unfulfillable amount.'
+      required:
+        - code
+        - message
+        - productTitle
+        - variantId
+        - variantRef
+        - requestedQuantity
+        - availableQuantity
+        - shortage
+    ApiError:
+      type: object
+      title: ApiError
+      description: A standard error response returned when a request fails.
+      properties:
+        code:
+          type: string
+          description: A machine-readable error code.
+          example: BAD_REQUEST
+        message:
+          type: string
+          description: A human-readable description of what went wrong.
+          example: The request body is invalid.
+      required:
+        - message
+    CreateOrder:
+      description: The request body for creating a new print-on-demand order.
+      type: object
+      required:
+        - contactInformation
+        - shippingAddress
+        - items
+      properties:
+        merchantReference:
+          type: string
+          description: 'Your own reference for this order, such as an order number from your storefront. This is returned in subsequent responses and can be used for reconciliation.'
+          maxLength: 36
+          nullable: true
+          example: STORE-ORD-12345
+        contactInformation:
+          type: object
+          title: ContactInformation
+          description: Contact details for the order recipient. Used for courier delivery notifications.
+          properties:
+            email:
+              type: string
+              description: Email address for delivery notifications.
+              format: email
+              example: john-smith@example.com
+            phone:
+              type: string
+              description: Phone number including country code. Used by couriers for delivery updates.
+              maxLength: 20
+              nullable: true
+              example: '+447700900077'
+          required:
+            - email
+        shippingAddress:
+          description: The address to ship the order to.
+          allOf:
+            - $ref: '#/components/schemas/Address'
+        customsInformation:
+          description: Customs and tax registration details. Required for international shipments.
+          allOf:
+            - $ref: '#/components/schemas/CustomsInformation'
+        items:
+          type: array
+          description: The items to include in the order. Each item references a product variant from the Product Catalog API.
+          items:
+            type: object
+            title: CreateOrderItem
+            properties:
+              variantRef:
+                $ref: '#/components/schemas/VariantRef'
+              quantity:
+                type: integer
+                description: The number of units to order.
+                minimum: 1
+                example: 1
+              recipientCost:
+                type: object
+                title: RecipientCost
+                description: The price you charged the end customer for this item. Highly recommended for international orders as it is used for customs declarations.
+                properties:
+                  amount:
+                    type: string
+                    description: The monetary amount as a decimal string.
+                    example: '20.00'
+                  currencyCode:
+                    type: string
+                    description: ISO 4217 currency code.
+                    maxLength: 3
+                    example: GBP
+                required:
+                  - amount
+                  - currencyCode
+            required:
+              - variantRef
+              - quantity
+        preferredFulfillers:
+          type: array
+          description: 'An optional list of preferred fulfiller IDs. When provided, the system will attempt to route the order to one of these fulfillers.'
+          items:
+            $ref: '#/components/schemas/Id'
+    ConfirmOrderFulfillment:
+      title: ConfirmOrderFulfillment
+      description: 'Confirmation details for a single fulfillment. Provide either a `shippingMethodId` to use a PodOS shipping method, or a `shipment` object with your own shipping label.'
+      oneOf:
+        - $ref: '#/components/schemas/ConfirmOrderFulfillmentWithShippingMethod'
+        - $ref: '#/components/schemas/ConfirmOrderFulfillmentWithShipment'
+    ConfirmOrderFulfillmentWithShippingMethod:
+      type: object
+      title: ConfirmOrderFulfillmentWithShippingMethod
+      description: Confirm a fulfillment using a PodOS shipping method. Choose from the `availableShippingMethods` returned on the fulfillment.
+      required:
+        - fulfillmentId
+        - shippingMethodId
+      properties:
+        fulfillmentId:
+          description: The ID of the fulfillment to confirm.
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        shippingMethodId:
+          description: 'The ID of the shipping method to use, from the fulfillment''s `availableShippingMethods`.'
+          allOf:
+            - $ref: '#/components/schemas/Id'
+      additionalProperties: false
+    ConfirmOrderFulfillmentWithShipment:
+      type: object
+      title: ConfirmOrderFulfillmentWithShipment
+      description: Confirm a fulfillment using your own shipping label. Use this when you generate shipping labels outside of PodOS.
+      required:
+        - fulfillmentId
+        - shipment
+      properties:
+        fulfillmentId:
+          description: The ID of the fulfillment to confirm.
+          allOf:
+            - $ref: '#/components/schemas/Id'
+        shipment:
+          type: object
+          title: Shipment
+          description: Your own shipping label details.
+          additionalProperties: false
+          required:
+            - image
+          properties:
+            image:
+              type: string
+              description: A URL to the shipping label image or PDF.
+              format: uri
+              example: 'https://example.com/shipment.pdf'
+      additionalProperties: false
+  examples:
+    ExtendedOrderExample:
+      value:
+        id: d90428f7-3375-4969-81f3-48a6235bfd8e
+        ref: 'https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e'
+        status: paid
+        merchantReference: STORE-ORD-12345
+        createdAt: '2019-02-01T12:45:00Z'
+        updatedAt: '2019-02-01T12:47:00Z'
+        statusChangedAt: '2019-02-01T12:47:00Z'
+        contactInformation:
+          email: john-smith@example.com
+          phone: '+447700900077'
+        shippingAddress:
+          contactName: John Smith
+          line1: 35 South St
+          line2: ''
+          city: Newport
+          postalCode: PO30 1JE
+          country: GB
+          state: Isle of Wight
+        customsInformation:
+          preRegistrationType: IOSS
+          preRegistrationNumber: IM0123456789
+          vatNumber: GB123456789
+          eoriNumber: GB123456789000
+        items:
+          - id: 957c4a81-2e5d-4b32-af96-ff0b09364a77
+            variantRef: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+            name: Organic Cotton T-Shirt
+            quantity: 1
+            options:
+              - name: Color
+                value: Black
+              - name: Size
+                value: M
+            images:
+              - id: 957c4a81-2e5d-4b32-af96-ff0b09364a77
+                src: 'https://api.podos.io/v1/images/957c4a81-2e5d-4b32-af96-ff0b09364a77'
+                alt: Organic Cotton T-Shirt
+                sortOrder: 1
+            totalPrice:
+              amount: '12.15'
+              currencyCode: GBP
+            taxPrice:
+              amount: '2.03'
+              currencyCode: GBP
+            subtotalPrice:
+              amount: '13.50'
+              currencyCode: GBP
+            discountPrice:
+              amount: '1.35'
+              currencyCode: GBP
+          - id: 58727210-ca5f-4f82-a9b1-4239fdbc72e1
+            variantRef: 'https://api.podos.io/v1/catalog/variants/05745850-2eb4-43ce-8fc2-761e263af26e'
+            quantity: 1
+            totalPrice:
+              amount: '16.65'
+              currencyCode: GBP
+            taxPrice:
+              amount: '2.77'
+              currencyCode: GBP
+            subtotalPrice:
+              amount: '18.50'
+              currencyCode: GBP
+            discountPrice:
+              amount: '1.85'
+              currencyCode: GBP
+        fulfillments:
+          - id: 0f53cbf6-f817-4ebe-bc81-a1addc53b6a2
+            status: complete
+            fulfiller:
+              id: c6215679-6cd3-11ed-a9b4-4201c0a8a0e3
+              location:
+                city: East Cowes
+                country: GB
+            items:
+              - id: 957c4a81-3123-4332-5233-ff0435364a77
+                itemId: 957c4a81-2e5d-4b32-af96-ff0b09364a77
+                quantity: 1
+            shippingMethod:
+              id: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+              name: Royal Mail Tracked 24
+              description: Tracking to delivery point and next-day delivery
+              deliveryEstimates:
+                isPriority: true
+                min: '2019-02-02T00:00:00Z'
+                max: '2019-02-03T00:00:00Z'
+              totalPrice:
+                amount: '7.00'
+                currencyCode: GBP
+              taxPrice:
+                amount: '1.17'
+                currencyCode: GBP
+              subtotalPrice:
+                amount: '7.00'
+                currencyCode: GBP
+              discountPrice:
+                amount: '0.00'
+                currencyCode: GBP
+            availableShippingMethods:
+              - id: a1fd9718-6135-4e4c-a885-4d5d1bf37ee4
+                name: Royal Mail Tracked 48
+                description: Tracked to delivery point for peace of mind
+                deliveryEstimates:
+                  isPriority: false
+                  min: '2019-02-03T00:00:00Z'
+                  max: '2019-02-05T00:00:00Z'
+                totalPrice:
+                  amount: '4.00'
+                  currencyCode: GBP
+                taxPrice:
+                  amount: '0.67'
+                  currencyCode: GBP
+                subtotalPrice:
+                  amount: '4.00'
+                  currencyCode: GBP
+                discountPrice:
+                  amount: '0.00'
+                  currencyCode: GBP
+              - id: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+                name: Royal Mail Tracked 24
+                description: Tracking to delivery point and next-day delivery
+                deliveryEstimates:
+                  min: '2019-02-02T00:00:00Z'
+                  max: '2019-02-03T00:00:00Z'
+                totalPrice:
+                  amount: '7.00'
+                  currencyCode: GBP
+                taxPrice:
+                  amount: '1.17'
+                  currencyCode: GBP
+                subtotalPrice:
+                  amount: '7.00'
+                  currencyCode: GBP
+                discountPrice:
+                  amount: '0.00'
+                  currencyCode: GBP
+            packageWeight: 220
+          - id: 6ddadf35-5396-4a09-bf58-e4517e9dde9b
+            status: paid
+            items:
+              - id: a1fd9718-3235-4e4c-a885-4d5d1bf37ee4
+                itemId: 58727210-ca5f-4f82-a9b1-4239fdbc72e1
+                quantity: 1
+            shippingMethod:
+              id: a1fd9718-6135-4e4c-a885-4d5d1bf37ee4
+              name: Royal Mail Tracked 48
+              description: Tracked to delivery point for peace of mind
+              deliveryEstimates:
+                isPriority: false
+                min: '2019-02-03T00:00:00Z'
+                max: '2019-02-05T00:00:00Z'
+              totalPrice:
+                amount: '4.00'
+                currencyCode: GBP
+              taxPrice:
+                amount: '0.67'
+                currencyCode: GBP
+              subtotalPrice:
+                amount: '4.00'
+                currencyCode: GBP
+              discountPrice:
+                amount: '0.00'
+                currencyCode: GBP
+            availableShippingMethods:
+              - id: a1fd9718-6135-4e4c-a885-4d5d1bf37ee4
+                name: Royal Mail Tracked 48
+                description: Tracked to delivery point for peace of mind
+                deliveryEstimates:
+                  isPriority: false
+                  min: '2019-02-03T00:00:00Z'
+                  max: '2019-02-05T00:00:00Z'
+                totalPrice:
+                  amount: '4.00'
+                  currencyCode: GBP
+                taxPrice:
+                  amount: '0.67'
+                  currencyCode: GBP
+                subtotalPrice:
+                  amount: '4.00'
+                  currencyCode: GBP
+                discountPrice:
+                  amount: '0.00'
+                  currencyCode: GBP
+              - id: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+                name: Royal Mail Tracked 24
+                description: Tracking to delivery point and next-day delivery
+                deliveryEstimates:
+                  min: '2019-02-02T00:00:00Z'
+                  max: '2019-02-03T00:00:00Z'
+                totalPrice:
+                  amount: '7.00'
+                  currencyCode: GBP
+                taxPrice:
+                  amount: '1.17'
+                  currencyCode: GBP
+                subtotalPrice:
+                  amount: '7.00'
+                  currencyCode: GBP
+                discountPrice:
+                  amount: '0.00'
+                  currencyCode: GBP
+        totalPrice:
+          amount: '28.80'
+          currencyCode: GBP
+        taxPrice:
+          amount: '4.80'
+          currencyCode: GBP
+        subtotalPrice:
+          amount: '32.00'
+          currencyCode: GBP
+        discountPrice:
+          amount: '3.20'
+          currencyCode: GBP
+        coupon:
+          id: 123e4567-e89b-12d3-a456-426614174000
+          code: SUMMER10
+          ref: 'https://api.podos.io/v1/discounts/123e4567-e89b-12d3-a456-426614174000'
+    Orders:
+      value:
+        orders:
+          - id: d90428f7-3375-4969-81f3-48a6235bfd8e
+            ref: 'https://api.podos.io/v1/orders/d90428f7-3375-4969-81f3-48a6235bfd8e'
+            status: paid
+            merchantReference: STORE-ORD-12345
+            createdAt: '2019-02-01T12:45:00Z'
+            updatedAt: '2019-02-01T12:47:00Z'
+            statusChangedAt: '2019-02-01T12:47:00Z'
+            contactInformation:
+              email: john-smith@example.com
+              phone: '+447700900077'
+            shippingAddress:
+              contactName: John Smith
+              line1: 35 South St
+              line2: ''
+              city: Newport
+              postalCode: PO30 1JE
+              country: GB
+              state: Isle of Wight
+            items:
+              - id: 957c4a81-2e5d-4b32-af96-ff0b09364a77
+                variantRef: 'https://api.podos.io/v1/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                quantity: 1
+                totalPrice:
+                  amount: '12.15'
+                  currencyCode: GBP
+                taxPrice:
+                  amount: '2.03'
+                  currencyCode: GBP
+                subtotalPrice:
+                  amount: '13.50'
+                  currencyCode: GBP
+                discountPrice:
+                  amount: '1.35'
+                  currencyCode: GBP
+            fulfillments:
+              - id: 0f53cbf6-f817-4ebe-bc81-a1addc53b6a2
+                status: complete
+                fulfiller:
+                  id: c6215679-6cd3-11ed-a9b4-4201c0a8a0e3
+                  location:
+                    city: East Cowes
+                    country: GB
+                items:
+                  - id: d6eff3c8-11a6-4acd-8c63-2127471b3b4b
+                    itemId: 957c4a81-2e5d-4b32-af96-ff0b09364a77
+                    quantity: 1
+                tracking:
+                  courier: Royal Mail
+                  code: AA123456789GB
+                  url: 'https://www.royalmail.com/track-your-item'
+                shippingMethod:
+                  id: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+                  name: Royal Mail Tracked 24
+                  description: Tracking to delivery point and next-day delivery
+                  deliveryEstimates:
+                    isPriority: true
+                    min: '2019-02-02T00:00:00Z'
+                    max: '2019-02-03T00:00:00Z'
+                  totalPrice:
+                    amount: '7.00'
+                    currencyCode: GBP
+                  taxPrice:
+                    amount: '1.17'
+                    currencyCode: GBP
+                  subtotalPrice:
+                    amount: '7.00'
+                    currencyCode: GBP
+                  discountPrice:
+                    amount: '0.00'
+                    currencyCode: GBP
+                availableShippingMethods:
+                  - id: a1fd9718-6135-4e4c-a885-4d5d1bf37ee4
+                    name: Royal Mail Tracked 48
+                    description: Tracked to delivery point for peace of mind
+                    deliveryEstimates:
+                      isPriority: false
+                      min: '2019-02-03T00:00:00Z'
+                      max: '2019-02-05T00:00:00Z'
+                    totalPrice:
+                      amount: '4.00'
+                      currencyCode: GBP
+                    taxPrice:
+                      amount: '0.67'
+                      currencyCode: GBP
+                    subtotalPrice:
+                      amount: '4.00'
+                      currencyCode: GBP
+                    discountPrice:
+                      amount: '0.00'
+                      currencyCode: GBP
+                  - id: 9b99fb6f-8901-45c0-8cd7-8617c1d8e30f
+                    name: Royal Mail Tracked 24
+                    description: Tracking to delivery point and next-day delivery
+                    deliveryEstimates:
+                      min: '2019-02-02T00:00:00Z'
+                      max: '2019-02-03T00:00:00Z'
+                    totalPrice:
+                      amount: '7.00'
+                      currencyCode: GBP
+                    taxPrice:
+                      amount: '1.17'
+                      currencyCode: GBP
+                    subtotalPrice:
+                      amount: '7.00'
+                      currencyCode: GBP
+                    discountPrice:
+                      amount: '0.00'
+                      currencyCode: GBP
+                packageWeight: 220
+            totalPrice:
+              amount: '19.15'
+              currencyCode: GBP
+            taxPrice:
+              amount: '3.19'
+              currencyCode: GBP
+            subtotalPrice:
+              amount: '20.50'
+              currencyCode: GBP
+            discountPrice:
+              amount: '1.35'
+              currencyCode: GBP
+            coupon:
+              id: 123e4567-e89b-12d3-a456-426614174000
+              code: SUMMER10
+              ref: 'https://api.podos.io/v1/discounts/123e4567-e89b-12d3-a456-426614174000'
+        meta:
+          filters:
+            status:
+              - new
+              - paid
+              - processing
+              - complete
+              - refunded
+            vatRegistered:
+              - 'yes'
+              - 'no'
+            sources:
+              - shopify
+              - etsy
+        nextPageToken: 2
+  securitySchemes:
+    api-key:
+      name: Authorization
+      type: apiKey
+      in: header
+      description: API key passed via the Authorization header. Contact PodOS support to obtain your API key.
+    session-oauth:
+      type: oauth2
+      description: OAuth 2.0 password flow authentication. Obtain a token from the token URL using your credentials.
+      flows:
+        password:
+          tokenUrl: 'https://podos.io/omnis/v3/dashboard/user/token'
+          scopes: {}
+security:
+  - api-key: []
+  - session-oauth: []

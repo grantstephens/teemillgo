@@ -1,0 +1,1461 @@
+openapi: 3.0.3
+x-podos-group: gfn-catalog
+x-podos-integrations:
+  - core
+x-internal: false
+x-podos-internal: false
+info:
+  version: 3.9.7
+  title: GFN Catalog
+  description: |-
+    Use this API to access the Global Fulfillment Network, which contains all the warehouse products and variants available to a given project. Warehouse products represent the base products that can be printed on. Products are the top level items, and variants are the different options available for each product. For example, a product might be a T-shirt, and each variant represents a different size and colour combination of that T-shirt.
+
+    Use references to these warehouse products to create new product listings on your project via the Product Catalog API. Use the variant information to decide which options you would like to offer on each product listing.
+  contact:
+    name: PodOS Support
+    url: 'https://podos.io'
+  license:
+    name: PodOS
+    url: 'https://podos.io'
+servers:
+  - url: 'https://api.podos.io'
+    description: Production
+tags:
+  - name: Products
+    description: Access to GFN products
+  - name: Variants
+    description: Access to GFN variants
+paths:
+  /v1/gfn/statements:
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listStatements
+      summary: List GFN statements
+      description: Lists GFN statements available to the project
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - name: search
+          description: Search term used to filter results by
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/ListStatementsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Statements
+  '/v1/gfn/statements/{statementId}':
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - name: statementId
+        description: The unique identifier of the GFN statement.
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getStatement
+      summary: Get a GFN statement
+      description: Gets a GFN statement by the given ID.
+      responses:
+        '200':
+          $ref: '#/components/responses/GetStatementResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Statements
+  /v1/gfn/transactions:
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listTransactions
+      summary: List GFN transactions
+      description: Lists all GFN transactions available to the project
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - name: statementId
+          description: Filter transactions by statement ID.
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: fulfillmentId
+          description: Filter transactions by fulfillment ID.
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          description: Search by fulfillment id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/ListTransactionsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Transactions
+  '/v1/gfn/transactions/{transactionId}':
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - name: transactionId
+        description: The unique identifier of the GFN transaction.
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getTransaction
+      summary: Get a GFN transaction
+      description: Gets a GFN transaction by the given ID.
+      responses:
+        '200':
+          $ref: '#/components/responses/GetTransactionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Transactions
+  /v1/gfn/transactions/fulfillments:
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listFulfillments
+      summary: Lists the GFN fulfillments of the project
+      description: Lists all the fulfillments in the project with GFN transactions
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - name: statementId
+          description: Filter fulfillments by statement ID.
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/ListFulfillmentsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Transactions
+  /v1/gfn/transactions/export:
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    post:
+      operationId: exportTransactions
+      summary: Export GFN transactions
+      description: Exports all GFN transactions available to the project
+      requestBody:
+        $ref: '#/components/requestBodies/ExportGfnTransactions'
+      responses:
+        '200':
+          description: The dataset is small enough to return immediately. Returns the CSV export directly.
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The dataset is too large to return immediately. The export has been queued and a notification will be sent when it is ready for download.
+        '204':
+          description: Export contains no data
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConflictResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Transactions
+  /v1/gfn/catalog/products:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listProducts
+      summary: List GFN products
+      description: Lists all GFN products available to the project. Can be filtered by style codes using the search parameter.
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - name: pageSize
+          description: 'Max page size. This is the maximum page size that will be returned, but it might be smaller.'
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 0
+            maximum: 100
+        - name: fields
+          description: Filter response fields to only include a subset of the resource.
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Comma separated list of fields to return in the response
+            example: 'ref,styleCode'
+        - name: search
+          description: Search terms to filter based on.
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Space separated list of search terms
+            example: 'styleCode:RNA1'
+      responses:
+        '200':
+          $ref: '#/components/responses/Products'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Products
+  '/v1/gfn/catalog/products/{productId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - name: productId
+        description: The unique identifier of the GFN catalog product.
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getProduct
+      summary: Get a GFN product
+      description: Gets a GFN product by the given ID.
+      parameters:
+        - $ref: '#/components/parameters/Fields'
+      responses:
+        '200':
+          $ref: '#/components/responses/Product'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Products
+  /v1/gfn/catalog/variants:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listVariants
+      summary: List GFN variants
+      description: 'Lists all GFN variants available to the project. Can be filtered by product ID, SKU, and attribute values using the search parameter.'
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Fields'
+        - name: search
+          description: Search terms to filter based on.
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Space separated list of search terms
+            example: 'sku:RNA1-White-XS sku:RNA1-White-M attribute:White attribute:"Stone Blue" product_id:722413a4-2bc6-48d6-8564-0ea09ddd670e'
+      responses:
+        '200':
+          $ref: '#/components/responses/Variants'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Variants
+  '/v1/gfn/catalog/variants/{variantId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/VariantId'
+    get:
+      operationId: getVariant
+      summary: Get a GFN variant
+      description: Gets a GFN variant by the given ID.
+      parameters:
+        - $ref: '#/components/parameters/Fields'
+      responses:
+        '200':
+          $ref: '#/components/responses/Variant'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Variants
+  /v1/gfn/catalog/stock:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/FulfillmentProjects'
+    get:
+      operationId: listStock
+      summary: List GFN variant stock
+      description: Lists the stock levels for all GFN variants available to the project.
+      parameters:
+        - $ref: '#/components/parameters/PageToken'
+        - name: pageSize
+          description: 'Max page size. This is the maximum page size that will be returned, but it might be smaller.'
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 0
+            maximum: 2500
+        - name: search
+          description: Search terms to filter based on.
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Space separated list of search terms
+            example: 'product:722413a4-2bc6-48d6-8564-0ea09ddd670e'
+      responses:
+        '200':
+          $ref: '#/components/responses/StockResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Variants
+  '/v1/gfn/catalog/stock/{variantId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/VariantId'
+      - $ref: '#/components/parameters/FulfillmentProjects'
+    get:
+      operationId: getStock
+      summary: Get GFN variant stock
+      description: Gets the stock level for the GFN variant with the given ID.
+      responses:
+        '200':
+          $ref: '#/components/responses/VariantStock'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-internal: false
+      tags:
+        - Variants
+components:
+  parameters:
+    Project:
+      name: project
+      description: What project it is
+      in: query
+      required: true
+      schema:
+        type: string
+    VariantId:
+      name: variantId
+      description: Variants unique identifier
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    PageToken:
+      name: pageToken
+      description: Page reference token
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PageSize:
+      name: pageSize
+      description: 'Max page size. This is the maximum page size that will be returned, but it might be smaller.'
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 1000
+    Fields:
+      name: fields
+      description: Filter response fields to only include a subset of the resource.
+      in: query
+      required: false
+      schema:
+        type: string
+        description: Comma separated list of fields to return in the response
+        example: 'id,ref,attributes'
+    FulfillmentProjects:
+      name: fulfillmentProjects
+      description: Fetch stock levels from specific fulfiller projects
+      in: query
+      required: false
+      schema:
+        type: string
+        description: Comma separated list of fulfiller project IDs
+  requestBodies:
+    ExportGfnTransactions:
+      required: true
+      description: Period selection data for the export
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              statement:
+                type: string
+                description: Include only transactions from this statement
+                format: uuid
+                example: 0e292ac0-106e-4f12-bc48-83c70a31f869
+          examples:
+            statement:
+              summary: Export transactions for an statement
+              description: Export all transactions for a specific statement
+              value:
+                statement: 0e292ac0-106e-4f12-bc48-83c70a31f869
+  responses:
+    GetStatementResponse:
+      description: Successfully retrieved a GFN statement.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Statement'
+    ListStatementsResponse:
+      description: Successfully retrieved GFN statements.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              statements:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Statement'
+              nextPageToken:
+                type: integer
+                nullable: true
+    GetTransactionResponse:
+      description: Successfully retrieved a GFN transaction
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Transaction'
+    ListTransactionsResponse:
+      description: Successfully retrieved GFN transactions.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              transactions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+              nextPageToken:
+                type: integer
+                nullable: true
+    ListFulfillmentsResponse:
+      description: Successfully retrieved GFN fulfillments.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              fulfillments:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Fulfillment'
+              nextPageToken:
+                type: integer
+                nullable: true
+    Products:
+      description: Successfully retrieved all GFN products.
+      content:
+        application/json:
+          schema:
+            title: ProductsResponse
+            type: object
+            properties:
+              products:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+              nextPageToken:
+                type: integer
+                nullable: true
+          examples:
+            default:
+              $ref: '#/components/examples/Products'
+    Product:
+      description: Successfully retrieved a single GFN product
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Product'
+            title: ProductResponse
+            type: object
+    StockResponse:
+      description: Successfully retrieved all GFN variant stock levels.
+      content:
+        application/json:
+          schema:
+            title: StockResponse
+            type: object
+            properties:
+              variants:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VariantStock'
+              nextPageToken:
+                type: integer
+                nullable: true
+          examples:
+            default:
+              $ref: '#/components/examples/StockResponse'
+    VariantStock:
+      description: Successfully retrieved a GFN variant stock level.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/VariantStock'
+          examples:
+            default:
+              $ref: '#/components/examples/VariantStock'
+    Variant:
+      description: Successfully retrieved a GFN variant.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Variant'
+          examples:
+            default:
+              $ref: '#/components/examples/Variant'
+    Variants:
+      description: Successfully retrieved all GFN variants.
+      content:
+        application/json:
+          schema:
+            title: VariantsResponse
+            type: object
+            properties:
+              variants:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Variant'
+              nextPageToken:
+                type: integer
+                nullable: true
+          examples:
+            default:
+              $ref: '#/components/examples/Variants'
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotAuthorised:
+      description: Not authorised to access this resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Refuse to authorize.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ConflictResponse:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiValidationError'
+    ServerError:
+      description: Unknown server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    Id:
+      type: string
+      title: Identifier
+      description: Unique object identifier
+      format: uuid
+    Ref:
+      type: string
+      title: Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/gfn/catalog/products/aa78c541-10ea-46a0-a644-867af1d58fd9'
+      format: uri
+    NullableRef:
+      type: string
+      nullable: true
+      title: Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/gfn/catalog/products/aa78c541-10ea-46a0-a644-867af1d58fd9'
+      format: uri
+    Statement:
+      type: object
+      description: A GFN billing statement summarising fulfillment costs over a period.
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the statement.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this statement resource.
+        total:
+          type: number
+          description: The total cost of all transactions in this statement.
+          example: 100
+        startDate:
+          type: string
+          description: The start date of the billing period.
+          format: datetime
+          example: '2020-01-01T00:00:00Z'
+        endDate:
+          type: string
+          description: The end date of the billing period.
+          format: datetime
+          example: '2020-01-31T23:59:59Z'
+        createdAt:
+          type: string
+          description: The timestamp when the statement was created.
+          format: datetime
+          example: '2020-01-31T23:59:59Z'
+        fulfillmentCount:
+          type: number
+          description: The number of fulfillments included in this statement.
+        issuedAt:
+          type: string
+          description: The timestamp when the statement was issued.
+          format: datetime
+          example: '2020-01-31T23:59:59Z'
+      required:
+        - id
+        - ref
+        - total
+        - startDate
+        - endDate
+        - createdAt
+        - fulfillmentCount
+      example:
+        id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+        ref: 'https://api.podos.io/v1/gfn/statements/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+        total: 100
+        startDate: '2020-01-01T00:00:00Z'
+        endDate: '2020-01-31T23:59:59Z'
+        createdAt: '2020-01-31T23:59:59Z'
+        fulfillmentCount: 10
+    Transaction:
+      type: object
+      description: A GFN transaction representing a charge or deduction on a GFN fulfillment statement line.
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the transaction.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this transaction resource.
+        statement:
+          allOf:
+            - $ref: '#/components/schemas/NullableRef'
+          description: A reference to the statement this transaction belongs to. Null if not yet included in a statement.
+        cost:
+          type: number
+          description: The unit amount for this transaction. Positive values are charges to the fulfiller; negative values are deductions (e.g. lead time SLA fees).
+        quantity:
+          type: integer
+          description: The number of units this transaction covers.
+          minimum: 1
+        type:
+          type: string
+          description: 'The type of transaction: ''blank'' for base product cost, ''fulfillment'' for pick and pack, ''application'' for design application cost, ''shipping'' for shipping cost, ''lead_time_fee'' for fulfillment lead time SLA deductions.'
+          enum:
+            - blank
+            - fulfillment
+            - application
+            - shipping
+            - lead_time_fee
+        taxable:
+          type: boolean
+          description: Whether this transaction is subject to tax.
+        createdAt:
+          type: string
+          description: The timestamp when the transaction was created.
+          format: datetime
+          example: '2020-01-01T00:00:00Z'
+        fulfillmentId:
+          type: number
+          description: The identifier of the fulfillment this transaction relates to.
+        orderId:
+          type: number
+          description: The identifier of the order this transaction relates to.
+        description:
+          type: string
+          description: A human-readable description of the transaction.
+      required:
+        - id
+        - ref
+        - createdAt
+        - quantity
+      example:
+        id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+        ref: 'https://api.podos.io/v1/gfn/transactions/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+        type: application
+        taxable: true
+        description: Application cost for order 12345
+        cost: 3.4
+        fulfillmentId: 12345
+        orderId: 12345
+        createdAt: '2020-01-01T00:00:00Z'
+        issuedAt: '2020-01-01T00:00:00Z'
+        quantity: 1
+    Fulfillment:
+      type: object
+      description: A GFN fulfillment summary showing the total cost of transactions.
+      properties:
+        id:
+          type: number
+          description: The identifier of the fulfillment.
+        merchantRef:
+          type: string
+          description: The merchant's reference for this fulfillment.
+        total:
+          type: number
+          description: The total cost of all transactions for this fulfillment.
+        createdAt:
+          type: string
+          description: The timestamp when the fulfillment was created.
+          format: datetime
+          example: '2020-01-01T00:00:00Z'
+      required:
+        - id
+        - merchantRef
+        - total
+        - createdAt
+      example:
+        id: 1234
+        merchantRef: TM1234
+        total: 100
+        createdAt: '2020-01-31T23:59:59Z'
+    Location:
+      type: object
+      description: A stock location showing the number of units available at a specific warehouse location.
+      additionalProperties: false
+      properties:
+        level:
+          type: integer
+          description: The total number of units available at the location
+          minimum: 0
+          example: 4562
+        country:
+          type: string
+          description: ISO alpha-2 country code
+          maxLength: 2
+          minLength: 2
+          example: GB
+      required:
+        - level
+        - country
+    Product:
+      type: object
+      title: Product
+      description: A warehouse product available in the Global Fulfillment Network catalog.
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the product.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this product resource.
+        title:
+          type: string
+          description: The display title of the product.
+          maxLength: 255
+        styleCode:
+          allOf:
+            - $ref: '#/components/schemas/StyleCode'
+          description: The style code identifying this product type.
+        material:
+          type: string
+          description: The material composition of the product.
+          maxLength: 255
+        description:
+          type: string
+          description: A description of the product.
+        specifications:
+          type: string
+          description: Product specifications.
+        attributes:
+          allOf:
+            - $ref: '#/components/schemas/ProductAttributes'
+          description: 'The available attributes (e.g. Colour, Size) for this product.'
+        images:
+          type: array
+          description: 'Images attached to the product. For example, photos of models using/wearing the product. This property currently does not include images linked to specific variants.'
+          items:
+            type: object
+            required:
+              - id
+              - src
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              src:
+                type: string
+                format: uri
+              alt:
+                type: string
+              sortOrder:
+                type: number
+        variants:
+          type: array
+          description: Variants
+          items:
+            type: object
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              ref:
+                $ref: '#/components/schemas/Ref'
+            required:
+              - id
+        brand:
+          type: object
+          description: The brand that manufactures or supplies this product.
+          required:
+            - name
+          properties:
+            name:
+              type: string
+              description: the name of the brand that manufactures/supplies the product
+            logo:
+              type: string
+              description: a URL to the brand's logo
+      required:
+        - id
+        - title
+        - variants
+        - attributes
+    ProductAttributes:
+      type: array
+      title: ProductAttributes
+      description: Attributes associated to a product such as Colour and Size.
+      x-examples:
+        Example 1:
+          - name: Colour
+            sortOrder: 1
+            values:
+              - sortOrder: 1
+                value: Black
+      items:
+        type: object
+        title: ProductAttribute
+        properties:
+          name:
+            description: Attribute name
+            type: string
+            example: Size
+          sortOrder:
+            description: Position of the attribute when ordered
+            type: number
+          values:
+            description: Attribute values
+            type: array
+            example:
+              - sortOrder: 1
+                value: S
+              - sortOrder: 2
+                value: M
+              - sortOrder: 3
+                value: L
+            items:
+              type: object
+              properties:
+                sortOrder:
+                  description: Position of the attribute value when ordered
+                  type: integer
+                value:
+                  description: Value of the attribute
+                  type: string
+              required:
+                - sortOrder
+                - value
+        required:
+          - name
+          - sortOrder
+          - values
+    VariantStock:
+      type: object
+      title: Variant Stock
+      description: 'Stock information for a specific variant, including per-location breakdown.'
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the variant.
+        name:
+          type: string
+          description: The product name of the variant stock
+          example: Men's Basic T-shirt
+        sku:
+          $ref: '#/components/schemas/Sku'
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this variant resource.
+        productRef:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to the product this variant belongs to.
+        stock:
+          allOf:
+            - $ref: '#/components/schemas/Stock'
+          description: The stock levels for this variant.
+    Variant:
+      type: object
+      title: Variant
+      description: A specific colour/size combination of a GFN catalog product.
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the variant.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this variant resource.
+        product:
+          type: object
+          description: A reference to the product this variant belongs to.
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            name:
+              type: string
+              description: The name of the GFN product that the variant belongs to
+              example: Men's Basic T-shirt
+            ref:
+              $ref: '#/components/schemas/Ref'
+        sku:
+          allOf:
+            - $ref: '#/components/schemas/Sku'
+          description: The stock keeping unit code for this variant.
+        attributes:
+          allOf:
+            - $ref: '#/components/schemas/Attributes'
+          description: 'The attributes (e.g. Colour, Size) that define this variant.'
+        manufacturerOrigin:
+          type: object
+          description: Where the product was originally produced or manufactured
+          properties:
+            country:
+              type: string
+              description: Country of origin (ISO 3166-1 alpha-2).
+              example: GB
+            name:
+              type: string
+              description: Name of the country of origin
+              example: United Kingdom
+        stock:
+          allOf:
+            - $ref: '#/components/schemas/Stock'
+          description: The stock levels for this variant.
+        images:
+          type: array
+          description: Product images for this variant.
+          items:
+            $ref: '#/components/schemas/Image'
+      required:
+        - attributes
+        - sku
+    Image:
+      type: object
+      title: Image
+      description: An image associated with a product or variant.
+      required:
+        - src
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the image.
+        src:
+          type: string
+          format: uri
+          description: The URL of the image.
+        alt:
+          type: string
+          description: Alternative text for the image.
+        variantIds:
+          type: array
+          description: List of variant Ids
+          items:
+            $ref: '#/components/schemas/Id'
+        sortOrder:
+          type: number
+          description: The display order of the image.
+        createdAt:
+          type: string
+          format: date-time
+          description: The timestamp when the image was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: The timestamp when the image was last updated.
+    Attributes:
+      type: array
+      title: Attributes
+      description: 'Attributes associated to a variant such as Colour and Size. An attribute can have thumbnail type of `text`, `color`, or `image`. Attribute tags are intended for grouping and filtering, e.g. by a group of colours.'
+      x-examples:
+        Example 1:
+          - name: Size
+            value: XXL
+            thumbnail:
+              type: text
+              value: 2XL
+        Example 2:
+          - name: Colour
+            value: Atlantic Nepp
+            thumbnail:
+              type: image
+              value: image of the Atlantic Nepp pattern
+            tags:
+              - blue
+              - yellow
+              - black
+              - multi
+      items:
+        type: object
+        title: Attribute
+        properties:
+          name:
+            description: Attribute name
+            type: string
+            example: Colour
+          value:
+            description: Attribute value
+            type: string
+            example: Tie Dye
+          thumbnail:
+            description: Attribute thumbnail
+            type: object
+            example:
+              type: image
+              value: 'https://rapanuiclothing.com/storage/img/product-colours/green-grey.jpg'
+            properties:
+              type:
+                type: string
+                enum:
+                  - text
+                  - color
+                  - image
+              value:
+                type: string
+                example: '#000'
+          tags:
+            description: Attribute tags
+            type: array
+            example:
+              - green
+              - yellow
+              - multi
+            items:
+              type: string
+        required:
+          - name
+          - value
+    Stock:
+      type: object
+      title: Stock
+      description: Stock availability information including total level and per-location breakdown.
+      properties:
+        level:
+          type: number
+          example: 4562
+          description: Current stock level
+        locations:
+          type: array
+          description: Stock levels broken down by warehouse location.
+          items:
+            $ref: '#/components/schemas/Location'
+    ApiError:
+      type: object
+      title: ApiError
+      description: Represents an error returned by the API.
+      properties:
+        code:
+          type: string
+          description: A machine-readable error code identifying the type of error.
+        message:
+          type: string
+          description: A human-readable message providing more details about the error.
+      required:
+        - message
+    ApiValidationError:
+      type: object
+      description: 'Represents a validation error returned by the API, including field-level error details.'
+      properties:
+        message:
+          type: string
+          description: A human-readable summary of the validation error.
+        errors:
+          type: object
+          description: A map of field names to arrays of validation error messages.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+      required:
+        - message
+        - errors
+      example:
+        message: The threshold field must be present
+        errors:
+          threshold:
+            - The threshold field must be present
+            - The threshold field must be greater than £5
+          amount:
+            - The amount field must be present
+    StyleCode:
+      type: string
+      title: Style code
+      description: A unique identifier for a product type.
+      example: RNA1
+      maxLength: 100
+    Sku:
+      type: string
+      title: Stock Keeping Unit
+      description: A unique identifier for a specific variant (product + colour + size).
+      example: RNA1-White-XS
+      maxLength: 100
+  examples:
+    Products:
+      value:
+        products:
+          - id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+            ref: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+            title: A Cool T-shirt
+            styleCode: RNA1
+            variants:
+              - id: a9b2f050-d17d-478f-9dd5-3944cdd93545
+                ref: 'https://api.podos.io/v1/gfn/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545'
+            attributes:
+              - name: Colour
+                sortOrder: 1
+                values:
+                  - sortOrder: 1
+                    value: Red
+                  - sortOrder: 2
+                    value: Blue
+          - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+            ref: 'https://api.podos.io/v1/gfn/catalog/variants/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            title: Another Cool T-shirt
+            styleCode: REA1
+            variants:
+              - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+                ref: 'https://api.podos.io/v1/gfn/catalog/variants/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            attributes:
+              - name: Size
+                sortOrder: 1
+                values:
+                  - sortOrder: 1
+                    value: S
+                  - sortOrder: 2
+                    value: M
+                  - sortOrder: 3
+                    value: L
+          - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+            ref: 'https://api.podos.io/v1/gfn/catalog/products/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            title: Another Cool T-shirt
+            styleCode: REA1
+            variants:
+              - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+                ref: 'https://api.podos.io/v1/gfn/catalog/variants/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            attributes:
+              - name: Size
+                sortOrder: 1
+                values:
+                  - sortOrder: 1
+                    value: S
+                  - sortOrder: 2
+                    value: M
+                  - sortOrder: 3
+                    value: L
+        nextPageToken: 2
+    StockResponse:
+      value:
+        variants:
+          - id: a9b2f050-d17d-478f-9dd5-3944cdd93545
+            name: Men's Basic T-shirt
+            sku: cnr1-123
+            ref: 'https://api.podos.io/v1/gfn/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545'
+            productRef: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+            stock:
+              level: 411
+              locations:
+                - country: GB
+                  level: 324
+                - country: US
+                  level: 87
+          - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+            name: Another Cool T-shirt
+            sku: cnr1-456
+            ref: 'https://api.podos.io/v1/gfn/catalog/variants/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            productRef: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+            stock:
+              level: 0
+              locations: []
+        nextPageToken: 2
+    VariantStock:
+      value:
+        id: a9b2f050-d17d-478f-9dd5-3944cdd93545
+        name: Men's Basic T-shirt
+        sku: cnr1-123
+        ref: 'https://api.podos.io/v1/gfn/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545'
+        productRef: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+        stock:
+          level: 411
+          locations:
+            - country: GB
+              level: 324
+            - country: US
+              level: 87
+    Variant:
+      value:
+        id: a9b2f050-d17d-478f-9dd5-3944cdd93545
+        ref: 'https://api.podos.io/v1/gfn/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545'
+        sku: cnr1-123
+        product:
+          id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+          ref: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+        attributes:
+          - name: Colour
+            value: Red
+            thumbnail:
+              type: color
+              value: '#FF0000'
+            tags:
+              - red
+          - name: Size
+            value: '14'
+            thumbnail:
+              type: text
+              value: '14'
+        manufacturerOrigin:
+          country: GB
+          name: United Kingdom
+        stock:
+          level: 411
+          locations:
+            - country: GB
+              level: 324
+            - country: US
+              level: 87
+        images:
+          - id: 13ba26b5-aeb7-44ec-bb40-cc10ff03b07b
+            src: 'https://images.teemill.com/e5da6faa-0be7-4ecb-a250-5a68c6cb05dc.jpeg'
+            alt: A red T-shirt
+            variantIds:
+              - a9b2f050-d17d-478f-9dd5-3944cdd93545
+            sortOrder: 0
+            createdAt: '2019-02-01T12:47:00Z'
+            updatedAt: '2019-02-01T12:47:00Z'
+    Variants:
+      value:
+        variants:
+          - id: a9b2f050-d17d-478f-9dd5-3944cdd93545
+            ref: 'https://api.podos.io/v1/gfn/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545'
+            sku: cnr1-123
+            product:
+              id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+              ref: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+            attributes:
+              - name: Colour
+                value: Red
+                thumbnail:
+                  type: color
+                  value: '#FF0000'
+                tags:
+                  - red
+              - name: Size
+                value: '14'
+                thumbnail:
+                  type: text
+                  value: '14'
+            manufacturerOrigin:
+              country: GB
+              name: United Kingdom
+            stock:
+              level: 411
+              locations:
+                - country: GB
+                  level: 324
+                - country: US
+                  level: 87
+            images:
+              - id: 13ba26b5-aeb7-44ec-bb40-cc10ff03b07b
+                src: 'https://images.teemill.com/e5da6faa-0be7-4ecb-a250-5a68c6cb05dc.jpeg'
+                alt: A red T-shirt
+                variantIds:
+                  - a9b2f050-d17d-478f-9dd5-3944cdd93545
+                sortOrder: 0
+                createdAt: '2019-02-01T12:47:00Z'
+                updatedAt: '2019-02-01T12:47:00Z'
+          - id: 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+            ref: 'https://api.podos.io/v1/gfn/catalog/variants/8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e'
+            sku: cnr1-124
+            product:
+              id: 722413a4-2bc6-48d6-8564-0ea09ddd670e
+              ref: 'https://api.podos.io/v1/gfn/catalog/products/722413a4-2bc6-48d6-8564-0ea09ddd670e'
+            attributes:
+              - name: Colour
+                value: Blue
+                thumbnail:
+                  type: color
+                  value: '#0000FF'
+                tags:
+                  - blue
+              - name: Size
+                value: '14'
+                thumbnail:
+                  type: text
+                  value: '14'
+            manufacturerOrigin:
+              country: IN
+              name: India
+            stock:
+              level: 411
+              locations:
+                - country: GB
+                  level: 324
+                - country: US
+                  level: 87
+            images:
+              - id: 13ba26b5-aeb7-44ec-bb40-cc10ff03b07b
+                src: 'https://images.teemill.com/e5da6faa-0be7-4ecb-a250-5a68c6cb05dc.jpeg'
+                alt: A blue T-shirt
+                variantIds:
+                  - 8e3e3e3e-2bc6-48d6-8564-0ea09ddd670e
+                sortOrder: 0
+                createdAt: '2019-02-01T12:47:00Z'
+                updatedAt: '2019-02-01T12:47:00Z'
+        nextPageToken: 2
+  securitySchemes:
+    api-key:
+      name: Authorization
+      type: apiKey
+      in: header
+      description: API key authentication. Pass your API key in the Authorization header.
+    session-oauth:
+      type: oauth2
+      description: OAuth 2.0 password flow authentication. Obtain a token from the token URL using your credentials.
+      flows:
+        password:
+          tokenUrl: 'https://podos.io/omnis/v3/dashboard/user/token'
+          scopes: {}
+security:
+  - api-key: []
+  - session-oauth: []

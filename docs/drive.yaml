@@ -1,0 +1,1254 @@
+openapi: 3.0.3
+info:
+  version: 0.8.10
+  title: Drive
+  description: Manage your files and cloud storage
+  contact:
+    name: PodOS Support
+    url: 'https://podos.io'
+  license:
+    name: PodOS
+    url: 'https://podos.io'
+servers:
+  - url: 'https://api.localhost:8080'
+    description: Development
+  - url: 'https://api.podos.io/v1/drive'
+    description: Production
+security:
+  - api-key: []
+  - session-oauth: []
+tags:
+  - name: Drive
+paths:
+  /healthz:
+    get:
+      x-podos-internal: true
+      operationId: getHealth
+      summary: Get health
+      description: Returns the current health status of the Drive API. Used for infrastructure monitoring and readiness checks.
+      tags:
+        - Drive
+      responses:
+        '200':
+          description: API Health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+              example:
+                status: ok
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /files:
+    post:
+      operationId: uploadFile
+      summary: Upload file
+      description: |
+        Upload a new file to your Drive project. The file will be stored and assigned a unique identifier. Optionally, you can specify one or more processors to run on the file after upload (e.g. image analysis).
+      x-podos-permissions:
+        - drive.files.upload
+      x-podos-scopes:
+        - v1.drive.files.upload
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/Project'
+        - $ref: '#/components/parameters/Processor'
+      requestBody:
+        $ref: '#/components/requestBodies/CreateFile'
+      responses:
+        '200':
+          $ref: '#/components/responses/Metadata'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/FileConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/files/{file}':
+    get:
+      operationId: downloadFile
+      summary: Download file
+      description: Download the raw file content for the given file identifier.
+      x-podos-permissions:
+        - drive.files.download
+      x-podos-scopes:
+        - v1.drive.files.download
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/Project'
+      responses:
+        '200':
+          $ref: '#/components/responses/File'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      operationId: uploadFileAs
+      summary: Upload file with a specific identifier
+      description: |
+        Upload a new file using a specific file identifier. This allows you to control the identifier assigned to the uploaded file rather than having one generated automatically.
+      x-podos-permissions:
+        - drive.files.upload
+      x-podos-scopes:
+        - v1.drive.files.upload
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/Project'
+        - $ref: '#/components/parameters/Processor'
+      requestBody:
+        $ref: '#/components/requestBodies/CreateFile'
+      responses:
+        '200':
+          $ref: '#/components/responses/Metadata'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/FileConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      operationId: deleteFile
+      summary: Delete file
+      description: Permanently delete a file and its associated metadata from your Drive project.
+      x-podos-permissions:
+        - drive.files.delete
+      x-podos-scopes:
+        - v1.drive.files.delete
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/Project'
+      responses:
+        '200':
+          description: File Deleted
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/public/{project}/files/{file}':
+    get:
+      operationId: downloadPublicFile
+      summary: Download public file
+      description: |
+        Download a publicly accessible file by its project and file identifier. This endpoint does not require authentication and is intended for files marked as public.
+      security: []
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          $ref: '#/components/responses/File'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /metadata:
+    get:
+      operationId: getMetadataList
+      summary: List files metadata
+      description: |
+        Retrieve a paginated list of file metadata for your Drive project. Supports filtering by query, sorting, and pagination.
+
+        **Supported filter fields** (used with the `query` parameter in `field:value` format):
+        `name`, `mime`, `tags`, `labels`, `file`.
+
+        Example: `name:my-image mime:image/png`
+
+        **Supported sort fields** (used with the `sortBy` parameter):
+        `name`, `size`, `mime`, `uploadedAt`.
+      x-podos-permissions:
+        - drive.metadata.get
+      x-podos-scopes:
+        - v1.drive.metadata.list
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/Project'
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/SortBy'
+      responses:
+        '200':
+          $ref: '#/components/responses/MetadataList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/metadata/{file}':
+    get:
+      operationId: getMetadata
+      summary: Get file metadata
+      description: Retrieve the metadata for a specific file by its unique identifier.
+      x-podos-permissions:
+        - drive.metadata.get
+      x-podos-scopes:
+        - v1.drive.metadata.get
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/Project'
+      responses:
+        '200':
+          $ref: '#/components/responses/Metadata'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      operationId: updateMetadata
+      summary: Update file metadata
+      description: |
+        Update the metadata for a specific file. You can modify the file name, tags, labels, usage references, and public visibility.
+      x-podos-permissions:
+        - drive.metadata.update
+      x-podos-scopes:
+        - v1.drive.metadata.update
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/Project'
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateMetadata'
+      responses:
+        '200':
+          $ref: '#/components/responses/Metadata'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /sync:
+    get:
+      x-podos-internal: true
+      operationId: syncFiles
+      summary: Sync files to drive
+      description: |
+        Migrate files from a previous storage system into your current Drive project. This is useful when transitioning from an older file storage solution to Drive. Files that already exist in Drive will be skipped.
+      x-podos-permissions:
+        - drive.files.upload
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/Project'
+        - name: limit
+          description: Maximum number of files to sync in a single request.
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+          allowReserved: true
+      responses:
+        '200':
+          description: Sync results
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  attempted:
+                    type: number
+                    description: Number of files that were attempted to sync.
+                    example: 100
+                  successful:
+                    type: number
+                    description: Number of files that were successfully synced.
+                    example: 95
+                  existing:
+                    type: number
+                    description: Number of files that already existed in Drive and were skipped.
+                    example: 5
+                required:
+                  - attempted
+                  - successful
+                  - existing
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /sync/status:
+    get:
+      x-podos-internal: true
+      operationId: syncStatus
+      summary: Get sync status
+      description: |
+        Get the current progress of the file migration into Drive. Returns the total number of files, how many have been synced, and how many are still pending.
+      x-podos-permissions:
+        - drive.files.upload
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/Project'
+      responses:
+        '200':
+          description: Sync status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  total:
+                    type: number
+                    description: Total number of files to be synced.
+                    example: 500
+                  synced:
+                    type: number
+                    description: Number of files that have been synced so far.
+                    example: 350
+                  pending:
+                    type: number
+                    description: Number of files still waiting to be synced.
+                    example: 150
+                required:
+                  - total
+                  - synced
+                  - pending
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /tags:
+    get:
+      operationId: listTags
+      summary: List tags
+      description: 'Retrieve a paginated list of all tags used across files in your Drive project, along with their usage counts.'
+      x-podos-permissions:
+        - drive.metadata.get
+      x-podos-scopes:
+        - v1.drive.tags.list
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/Project'
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/SortBy'
+      responses:
+        '200':
+          $ref: '#/components/responses/TagList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /admin/projects:
+    get:
+      x-podos-internal: true
+      operationId: listProjects
+      summary: List projects
+      description: List all configured Drive projects.
+      x-podos-permissions:
+        - drive.admin.projects.list
+      x-podos-scopes:
+        - v1.drive.admin.projects.list
+      tags:
+        - Drive
+      responses:
+        '200':
+          $ref: '#/components/responses/ProjectList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/admin/projects/{project}':
+    get:
+      x-podos-internal: true
+      operationId: getProject
+      summary: Get a project
+      description: Retrieve the configuration details of a specific Drive project.
+      x-podos-permissions:
+        - drive.admin.projects.get
+      x-podos-scopes:
+        - v1.drive.admin.projects.get
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Project'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      x-podos-internal: true
+      operationId: setupProject
+      summary: Setup a new project
+      description: Provision and configure a new Drive project with the provided service account credentials.
+      x-podos-permissions:
+        - drive.admin.projects.setup
+      x-podos-scopes:
+        - v1.drive.admin.projects.setup
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetupProject'
+      responses:
+        '200':
+          $ref: '#/components/responses/Project'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      x-podos-internal: true
+      operationId: updateProject
+      summary: Update drive project
+      description: 'Update the configuration of an existing Drive project, such as its service account credentials.'
+      x-podos-permissions:
+        - drive.admin.projects.update
+      x-podos-scopes:
+        - v1.drive.admin.projects.update
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateProject'
+      responses:
+        '200':
+          $ref: '#/components/responses/Project'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      x-podos-internal: true
+      operationId: teardownProject
+      summary: Teardown drive project
+      description: Permanently remove a Drive project and all its associated configuration.
+      x-podos-permissions:
+        - drive.admin.projects.delete
+      x-podos-scopes:
+        - v1.drive.admin.projects.delete
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project successfully deleted.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/admin/projects/{project}/metrics':
+    get:
+      x-podos-internal: true
+      operationId: getProjectMetrics
+      summary: Get project metrics
+      description: Retrieve storage and usage metrics for a specific Drive project within a given time range.
+      x-podos-permissions:
+        - drive.admin.projects.metrics
+      x-podos-scopes:
+        - v1.drive.admin.projects.metrics
+      tags:
+        - Drive
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: start
+          description: Query range start timestamp in ISO 8601 format.
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            example: '2024-01-01T00:00:00Z'
+        - name: end
+          description: Query range end timestamp in ISO 8601 format.
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            example: '2024-02-01T00:00:00Z'
+      responses:
+        '200':
+          $ref: '#/components/responses/ProjectMetrics'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /admin/metrics:
+    get:
+      x-podos-internal: true
+      operationId: getMetrics
+      summary: Get metrics
+      description: Retrieve aggregated storage and usage metrics across all Drive projects within a given time range.
+      x-podos-permissions:
+        - drive.admin.metrics
+      x-podos-scopes:
+        - v1.drive.admin.metrics
+      tags:
+        - Drive
+      parameters:
+        - name: start
+          description: Query range start timestamp in ISO 8601 format.
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            example: '2024-01-01T00:00:00Z'
+        - name: end
+          description: Query range end timestamp in ISO 8601 format.
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            example: '2024-02-01T00:00:00Z'
+      responses:
+        '200':
+          $ref: '#/components/responses/Metrics'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    api-key:
+      name: Authorization
+      type: apiKey
+      in: header
+      description: API key for authenticating requests. Pass your API key in the Authorization header.
+    session-oauth:
+      type: oauth2
+      description: OAuth 2.0 password flow authentication. Obtain a token from the token URL using your credentials.
+      flows:
+        password:
+          tokenUrl: 'https://podos.io/omnis/v3/dashboard/user/token'
+          scopes: {}
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+          description: A machine-readable error code identifying the type of error.
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          description: A human-readable description of the error.
+          example: The request body is invalid.
+      required:
+        - message
+    File:
+      type: string
+      format: binary
+    Metadata:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: The display name of the file.
+          example: my-image.png
+        mime:
+          type: string
+          description: The MIME type of the file.
+          example: image/png
+        size:
+          type: number
+          description: The file size in bytes.
+          example: 2048
+        file:
+          type: string
+          description: The unique content-addressable file identifier.
+          example: a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6
+        usedBy:
+          type: array
+          description: A list of resource URIs that reference this file.
+          items:
+            type: string
+          example:
+            - 'https://api.podos.io/v1/catalog/products/123-123-123'
+            - 'https://api.podos.io/v1/catalog/variants/123-123-123'
+        tags:
+          type: array
+          description: Tags associated with the file for categorisation and filtering.
+          items:
+            type: string
+          example:
+            - image
+            - mountains
+            - lake
+            - holiday
+        labels:
+          type: object
+          description: 'Key-value labels describing file properties such as format, dimensions, and colour space.'
+          additionalProperties:
+            type: string
+          example:
+            colorSpace: srgb
+            dimensions: 13200x13200
+            dpi: '300'
+            format: png
+            type: image
+        uploadedAt:
+          type: string
+          description: The timestamp when the file was uploaded.
+          format: date-time
+          example: '2024-06-15T10:30:00Z'
+        uploadedBy:
+          nullable: true
+          type: string
+          description: The URI of the user who uploaded the file.
+          example: 'https://api.podos.io/v1/users/0935ef4d-c3b3-4755-a3ce-b8cd392219d3'
+        sourceUrl:
+          type: string
+          description: Authenticated URL to download the file. Requires valid authentication to access.
+          example: 'https://api.podos.io/v1/drive/files/123-123-123.png'
+        publicUrl:
+          type: string
+          nullable: true
+          description: Publicly available URL to the file source. Null if the file is not public.
+          example: 'https://api.podos.io/v1/drive/public/example-project/files/123-123-123.png'
+        thumbnailUrl:
+          type: string
+          nullable: true
+          description: URL to the file thumbnail.
+          example: 'https://images.podos.io/123-123-123.png'
+        publicThumbnailUrl:
+          type: string
+          nullable: true
+          description: Publicly available URL to the file thumbnail. Null if the file is not public.
+          example: 'https://images.podos.io/public/example-project/123-123-123.png'
+        source:
+          deprecated: true
+          type: string
+          description: 'Deprecated: Use `sourceUrl` instead.'
+          example: 'https://api.podos.io/v1/drive/files/123-123-123.png'
+        thumbnail:
+          deprecated: true
+          type: string
+          description: 'Deprecated: Use `thumbnailUrl` instead.'
+          example: 'https://images.podos.io/123-123-123.png'
+      required:
+        - name
+        - mime
+        - size
+        - file
+        - usedBy
+        - uploadedBy
+        - tags
+        - labels
+        - uploadedAt
+        - sourceUrl
+        - publicUrl
+        - thumbnailUrl
+        - publicThumbnailUrl
+    Tag:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The tag name.
+          example: landscape
+        count:
+          type: number
+          description: The number of files that have this tag.
+          example: 42
+      required:
+        - name
+        - count
+    Timestamp:
+      type: string
+      readOnly: true
+      title: Timestamp
+      description: ISO 8601 Timestamp
+      format: date-time
+      example: '2019-02-01T12:47:00Z'
+    Project:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: The unique identifier of the Drive project.
+          example: my-project
+        serviceAccount:
+          type: object
+          description: The cloud storage service account credentials associated with this project.
+        createdAt:
+          description: The timestamp when the project was created.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        updatedAt:
+          description: The timestamp when the project was last updated.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        deletedAt:
+          description: The timestamp when the project was deleted.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+      required:
+        - id
+        - serviceAccount
+        - createdAt
+        - updatedAt
+    ProjectMetrics:
+      type: object
+      description: 'Storage, network, and billing metrics for a Drive project over a specified time range.'
+      properties:
+        range:
+          type: object
+          description: The time range that these metrics cover.
+          properties:
+            start:
+              $ref: '#/components/schemas/Timestamp'
+            end:
+              $ref: '#/components/schemas/Timestamp'
+          required:
+            - start
+            - end
+        storage:
+          type: object
+          description: Storage usage statistics for the project.
+          properties:
+            files:
+              type: number
+              description: Total number of files stored.
+            bytes:
+              type: object
+              description: File size statistics in bytes.
+              properties:
+                total:
+                  type: number
+                  description: Total storage used in bytes.
+                avg:
+                  type: number
+                  description: Average file size in bytes.
+                min:
+                  type: number
+                  description: Smallest file size in bytes.
+                max:
+                  type: number
+                  description: Largest file size in bytes.
+              required:
+                - total
+                - avg
+                - min
+                - max
+            size:
+              type: object
+              description: File size statistics as human-readable strings.
+              properties:
+                total:
+                  type: string
+                  description: Total storage used (e.g. "1.5 GB").
+                avg:
+                  type: string
+                  description: Average file size (e.g. "2.1 MB").
+                min:
+                  type: string
+                  description: Smallest file size (e.g. "1.2 KB").
+                max:
+                  type: string
+                  description: Largest file size (e.g. "50 MB").
+              required:
+                - total
+                - avg
+                - min
+                - max
+          required:
+            - files
+            - bytes
+            - size
+        billable:
+          type: object
+          description: Billable usage metrics for the project.
+          properties:
+            storage:
+              type: object
+              description: Billable storage metrics.
+              properties:
+                files:
+                  type: number
+                  description: Number of billable files stored.
+                byteHours:
+                  type: number
+                  description: Cumulative byte-hours of storage used. Calculated as the sum of (file size in bytes × hours stored) for each file.
+              required:
+                - files
+                - byteHours
+            network:
+              type: object
+              description: Billable network transfer metrics.
+              properties:
+                upload:
+                  type: object
+                  description: Upload transfer metrics.
+                  properties:
+                    count:
+                      type: number
+                      description: Number of upload operations.
+                    bytes:
+                      type: number
+                      description: Total bytes uploaded.
+                  required:
+                    - count
+                    - bytes
+                download:
+                  type: object
+                  description: Download transfer metrics.
+                  properties:
+                    count:
+                      type: number
+                      description: Number of download operations.
+                    bytes:
+                      type: number
+                      description: Total bytes downloaded.
+                  required:
+                    - count
+                    - bytes
+              required:
+                - upload
+                - download
+          required:
+            - storage
+            - network
+      required:
+        - range
+        - storage
+        - billable
+  responses:
+    ValidationError:
+      description: Failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Metadata:
+      description: Metadata about a file
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Metadata'
+    NotAuthorised:
+      description: Not authorised to access this resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: You do not have permission to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    FileConflict:
+      description: |
+        A file with the same content already exists in the project. The response includes the existing file's metadata so you can reference it directly instead of uploading a duplicate.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              metadata:
+                $ref: '#/components/schemas/Metadata'
+              resolution:
+                type: object
+                description: |
+                  A suggested resolution for the conflict. Since files are content-addressed, the existing file can be reused by referencing its metadata. The suggested name can be used if you wish to update the existing file's display name.
+                properties:
+                  name:
+                    type: string
+                    description: A suggested display name for the existing file.
+                required:
+                  - name
+            required:
+              - metadata
+              - resolution
+    ServerError:
+      description: Unknown server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    File:
+      description: Successful file download
+      content:
+        '*/*':
+          schema:
+            $ref: '#/components/schemas/File'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MetadataList:
+      description: A paginated list of file metadata.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              metadata:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Metadata'
+              nextPageToken:
+                type: integer
+                description: Token to pass as `pageToken` to retrieve the next page of results. Absent if there are no more pages.
+            required:
+              - metadata
+    TagList:
+      description: List of tags
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              tags:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+              nextPageToken:
+                type: integer
+                description: Token to pass as `pageToken` to retrieve the next page of results. Absent if there are no more pages.
+            required:
+              - tags
+    ProjectList:
+      description: List of drive projects
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              projects:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+            required:
+              - projects
+    Project:
+      description: Drive project
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Project'
+    ConflictError:
+      description: Resource already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ProjectMetrics:
+      description: Projects storage metrics
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProjectMetrics'
+    Metrics:
+      description: Storage metrics
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              allOf:
+                - $ref: '#/components/schemas/ProjectMetrics'
+                - type: object
+                  properties:
+                    project:
+                      type: string
+                      description: The unique identifier of the Drive project these metrics belong to.
+                      example: my-project
+  parameters:
+    Project:
+      name: project
+      description: The unique identifier of the project to operate on.
+      in: query
+      required: true
+      schema:
+        type: string
+        example: my-project
+    Processor:
+      name: processor
+      description: |
+        One or more post-upload processors to run on the file.
+
+        - `imageApi` (Images only) - Attaches additional image metadata as labels to the file.
+        - `googleVision` (Images only) - Tags the file with AI generated tags.
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          enum:
+            - imageApi
+            - googleVision
+    FileId:
+      name: file
+      description: |
+        The unique file identifier (a content-addressable hash). This is the ID returned in the metadata when a file is uploaded.
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 48
+        maxLength: 56
+        example: a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6
+    ProjectId:
+      name: project
+      description: The unique identifier of the project.
+      in: path
+      required: true
+      schema:
+        type: string
+        example: my-project
+    Query:
+      name: query
+      description: |
+        A filter query string to narrow down the returned items. Use the format `field:value` to filter by a specific field. Multiple filters can be combined by separating them with a space.
+      in: query
+      required: false
+      schema:
+        type: string
+      allowReserved: true
+    PageToken:
+      name: pageToken
+      description: The page number to retrieve. Use this to paginate through results.
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PageSize:
+      name: pageSize
+      description: Maximum number of items to return per page. The actual number returned may be smaller.
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 1000
+    SortBy:
+      name: sortBy
+      description: 'An array of fields to sort by, prefixed with a ''-'' for descending order or ''+'' for ascending. Default is ascending.'
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+        minItems: 1
+  requestBodies:
+    CreateFile:
+      description: The raw file content to upload.
+      required: true
+      content:
+        '*/*':
+          schema:
+            $ref: '#/components/schemas/File'
+    UpdateMetadata:
+      description: The metadata fields to update. Only provided fields will be modified.
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                description: The display name of the file.
+                example: my-image-file.png
+              usedBy:
+                type: array
+                description: |
+                  A list of resource URIs that reference this file. You can provide plain URI strings to replace the entire list, or use operation objects to add or remove individual references.
+                items:
+                  oneOf:
+                    - type: string
+                      description: A resource URI to include in the references list.
+                    - type: object
+                      description: An operation to add or remove a specific resource URI reference.
+                      properties:
+                        op:
+                          type: string
+                          description: The operation to perform on the reference list.
+                          enum:
+                            - add
+                            - remove
+                        value:
+                          type: string
+                          description: The resource URI to add or remove.
+                      required:
+                        - op
+                        - value
+                example:
+                  - 'https://api.podos.io/v1/catalog/products/123-123-123'
+                  - op: add
+                    value: 'https://api.podos.io/v1/catalog/variants/123-123-123'
+              tags:
+                type: array
+                description: A list of tags to associate with the file.
+                items:
+                  type: string
+                example:
+                  - image
+                  - mountains
+                  - lake
+                  - holiday
+              labels:
+                type: object
+                description: Key-value labels describing file properties.
+                example:
+                  colorSpace: srgb
+                  dimensions: 13200x13200
+                  dpi: 300
+                  format: png
+                  type: image
+              public:
+                type: boolean
+                description: Whether the file should be publicly accessible.
+    SetupProject:
+      description: Configuration for provisioning a new Drive project.
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              serviceAccount:
+                type: object
+                description: The cloud storage service account credentials used to access the underlying storage bucket.
+            required:
+              - serviceAccount
+    UpdateProject:
+      description: Updated configuration for an existing Drive project.
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              serviceAccount:
+                type: object
+                description: The cloud storage service account credentials used to access the underlying storage bucket.
+            required:
+              - serviceAccount
+x-podos-group: files
+x-podos-integrations:
+  - drive
+x-internal: false
+x-podos-internal: false

@@ -1,0 +1,1388 @@
+openapi: 3.0.3
+x-internal: false
+x-podos-group: warehouse
+x-podos-integrations:
+  - warehouse
+x-podos-internal: false
+info:
+  version: 0.36.5
+  title: Pickfaces
+  description: Use this API to access your pickfaces. You must have the warehouse module installed to access this API.
+  contact:
+    name: PodOS Support
+    url: 'https://podos.io'
+  license:
+    name: PodOS
+    url: 'https://podos.io'
+servers:
+  - url: 'https://api.localhost:8080'
+    description: Development
+  - url: 'https://api.podos.io'
+    description: Production
+tags:
+  - name: Pickfaces
+paths:
+  /v1/pickfaces:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    post:
+      operationId: createPickface
+      description: Create a Pickface
+      summary: Create Pickface
+      requestBody:
+        $ref: '#/components/requestBodies/createPickface'
+      responses:
+        '201':
+          $ref: '#/components/responses/Pickface'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+    get:
+      operationId: listPickfaces
+      description: Lists pickfaces paginated into chunks. Pickfaces contain useful information such as the items they contain and their level of fullness
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/UpdatedStart'
+        - $ref: '#/components/parameters/UpdatedEnd'
+      summary: List pickfaces
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickfaces'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+    patch:
+      operationId: updatePickfaces
+      description: Update pickfaces in bulk
+      summary: Update pickfaces
+      requestBody:
+        $ref: '#/components/requestBodies/updatePickfaces'
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickfaces'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    get:
+      operationId: getPickface
+      description: Get a specific pickface. Pickfaces contain useful information such as the items they contain and their level of fullness
+      summary: Get pickface
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+    patch:
+      operationId: updatePickface
+      description: Update a Pickface
+      summary: Update Pickface
+      requestBody:
+        $ref: '#/components/requestBodies/updatePickface'
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+    delete:
+      operationId: deletePickface
+      description: Delete a Pickface
+      summary: Delete Pickface
+      responses:
+        '204':
+          description: Pickface deleted
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/logs':
+    get:
+      operationId: listPickfaceLogs
+      description: Get a list of pickface logs
+      summary: Get pickface logs
+      parameters:
+        - $ref: '#/components/parameters/Project'
+        - $ref: '#/components/parameters/PickfaceId'
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Object containing pickface logs and pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PickfaceLog'
+                  nextPageToken:
+                    type: integer
+                    description: The token referencing the next page number
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/stock/move':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    post:
+      operationId: moveStock
+      description: Move stock from one pickface to another in a single transaction
+      summary: Move stock
+      requestBody:
+        $ref: '#/components/requestBodies/MoveStock'
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/stock/checked':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    post:
+      operationId: checkedStock
+      description: Mark stock as checked in a pickface
+      summary: Mark stock as checked
+      responses:
+        '204':
+          description: This will add a log entry to the pickface that the stock has been checked by the requester
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  /v1/pickfaces/export:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Search'
+      - name: costMode
+        in: query
+        required: false
+        description: Controls how cost data is displayed. "split" shows one row per pickface cost entry (split by cost). "average" shows one row per pickface SKU with averaged unit cost.
+        schema:
+          type: string
+          enum:
+            - split
+            - average
+          default: average
+    get:
+      operationId: exportPickfaces
+      description: Export pickfaces as a CSV file
+      summary: Export pickfaces
+      responses:
+        '200':
+          description: The dataset is small enough to return immediately. Returns the CSV export directly.
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The dataset is too large to return immediately. The export has been queued and a notification will be sent when it is ready for download.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: A message describing the export status
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConflictResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/print':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+      - $ref: '#/components/parameters/DeviceRef'
+    get:
+      operationId: printPickfaceLabel
+      description: Print a pickface label
+      summary: Print pickface label
+      responses:
+        '204':
+          description: Label printed
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  /v1/pickfaces/suggest:
+    x-internal: true
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/VariantRef'
+      - name: quantity
+        description: Number of variants
+        required: true
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: sellThroughRate
+        description: The sell through rate of the variant to use when suggesting pickfaces
+        required: false
+        in: query
+        schema:
+          type: number
+          minimum: 0
+          maximum: 100
+      - $ref: '#/components/parameters/PageToken'
+      - $ref: '#/components/parameters/PageSize'
+      - name: bulk
+        description: Whether to suggest bulk pickfaces
+        required: false
+        in: query
+        schema:
+          type: boolean
+          default: false
+    get:
+      operationId: suggestPickfaces
+      description: Suggest pickfaces for putting away stock
+      summary: Suggest pickfaces
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickfaces'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/issue/empty':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    post:
+      operationId: issueEmptyPickface
+      description: Issue an empty pickface
+      summary: Issue empty pickface
+      requestBody:
+        $ref: '#/components/requestBodies/pickfaceIssue'
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/issue/wrong-contents':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    post:
+      operationId: issueWrongContentsPickface
+      description: Issue a pickface with wrong contents
+      summary: Issue wrong contents pickface
+      requestBody:
+        $ref: '#/components/requestBodies/wrongContentsIssue'
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  '/v1/pickfaces/{pickfaceId}/issue/resolve':
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/PickfaceId'
+    post:
+      operationId: resolvePickfaceIssue
+      description: Resolves an issue on a pickface
+      summary: Resolve pickface issue
+      responses:
+        '200':
+          $ref: '#/components/responses/Pickface'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  /v1/pickfaces/container-types:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listPickfaceContainerTypes
+      description: Lists pickface container types
+      summary: List pickface container types
+      responses:
+        '200':
+          description: List of pickface container types
+          content:
+            application/json:
+              schema:
+                title: ContainerTypes
+                type: object
+                properties:
+                  containerTypes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContainerType'
+              examples:
+                default:
+                  value:
+                    containerTypes:
+                      - id: b2f5e76c-328f-44d0-8a3c-6d8271e663f0
+                        ref: 'https://api.podos.io/v1/pickfaces/container-types/b2f5e76c-328f-44d0-8a3c-6d8271e663f0'
+                        name: Standard
+                        width: 100
+                        depth: 100
+                        height: 100
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+  /v1/pickfaces/print:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: printPickfaceLabels
+      description: Print pickface labels
+      summary: Print pickface Labels
+      parameters:
+        - $ref: '#/components/parameters/DeviceRef'
+        - name: ids
+          description: List of pickface ids
+          in: query
+          schema:
+            type: array
+            nullable: true
+            items:
+              $ref: '#/components/schemas/Id'
+      responses:
+        '204':
+          description: Labels printed
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/NotAuthorised'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      tags:
+        - Pickfaces
+components:
+  parameters:
+    Project:
+      name: project
+      description: The project ID
+      in: query
+      required: true
+      schema:
+        type: string
+    PickfaceId:
+      name: pickfaceId
+      description: Unique identifier of a pickface
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    Search:
+      name: search
+      description: Search term to filter based on pickface code
+      in: query
+      required: false
+      schema:
+        type: string
+    PageToken:
+      name: pageToken
+      description: Page reference token
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PageSize:
+      name: pageSize
+      description: 'Max page size. This is the maximum page size that will be returned, but it might be smaller.'
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 1000
+    SortBy:
+      name: sortBy
+      description: 'An array of fields to sort by, prefixed with a ''-'' for descending order or ''+'' for ascending. Default is ascending.'
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          enum:
+            - +available
+            - '-available'
+            - +wip
+            - '-wip'
+            - +total
+            - '-total'
+            - +fullness
+            - '-fullness'
+            - +restocked
+            - '-restocked'
+            - +picked
+            - '-picked'
+            - +code
+            - '-code'
+          example: '-available'
+        minimum: 1
+    DeviceRef:
+      name: deviceRef
+      description: Unique identifier of a warehouse device
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/DeviceRef'
+    VariantRef:
+      name: variantRef
+      description: Unique identifier of a warehouse variant
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/VariantRef'
+    UpdatedStart:
+      name: updatedStart
+      description: Start of date range to filter by when pickfaces were updated in the form of an an ISO 8601 string
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+    UpdatedEnd:
+      name: updatedEnd
+      description: End of date range to filter by when pickfaces were updated in the form of an an ISO 8601 string
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+  requestBodies:
+    createPickface:
+      description: Create pickface schema
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              location:
+                type: string
+                description: A human readable location for the pickface i.e. "1 Wf 49"
+                maxLength: 255
+              name:
+                type: string
+                description: 'A user defined name for the pickface, if this is not provided the location will be used as the name.'
+                nullable: true
+                example: Bulk Container 1
+                maxLength: 255
+              containerTypeId:
+                type: string
+                title: Identifier
+                format: uuid
+                description: Use 'Pickfaces API' > 'List pickface container types' to get a list of available options.
+              bulk:
+                type: boolean
+                description: Whether the pickface is used for bulk storage
+                default: false
+              mixedContents:
+                type: boolean
+                description: Whether the pickface can contain mixed contents.
+                default: false
+              zoneId:
+                type: string
+                title: Identifier
+                format: uuid
+                description: Typically this field is left empty. Use 'Zones API' > 'List warehouse zones' to get a list of available options.
+              distanceFromLabelPrinter:
+                type: number
+                description: The distance from the nearest label printer to the pickface in centimeters. This is used for put away recommendations.
+                nullable: true
+                minimum: 0
+                maximum: 10000
+                example: 1.52
+            required:
+              - location
+              - containerTypeId
+          examples:
+            default:
+              value:
+                location: 1 Wf 49
+                containerTypeId: 7dec101c-8e6a-4010-a476-6050ce4a8152
+                zoneId: cc814fb0-9617-4e3a-8082-11abcc79b4af
+    updatePickface:
+      content:
+        application/json:
+          schema:
+            type: object
+            description: A list of updates to apply to the pickface.
+            properties:
+              enabled:
+                type: boolean
+              containerTypeId:
+                $ref: '#/components/schemas/Id'
+              zoneId:
+                $ref: '#/components/schemas/NullableId'
+              mixedContents:
+                type: boolean
+                description: Whether the pickface can contain mixed contents.
+              bulk:
+                type: boolean
+                description: Whether the pickface is used for bulk storage
+              name:
+                type: string
+                description: 'A user defined name for the pickface, if this is not provided the location will be used as the name.'
+                nullable: true
+                maxLength: 255
+              distanceFromLabelPrinter:
+                type: number
+                description: The distance from the nearest label printer to the pickface in centimeters. This is used for put away recommendations.
+                nullable: true
+                minimum: 0
+                maximum: 10000
+                example: 1.52
+              contents:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  properties:
+                    variantRef:
+                      type: string
+                      description: The variant to update on the pickface
+                    quantity:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        available:
+                          description: 'The available stock quantity. Can be an integer to set absolute value, or an object with operation (add/subtract/set) and value. Use the integer value if you want to set the value of multiple variants at once.'
+                          oneOf:
+                            - type: integer
+                              minimum: 0
+                            - type: object
+                              properties:
+                                operation:
+                                  type: string
+                                  enum:
+                                    - add
+                                    - subtract
+                                    - set
+                                value:
+                                  type: integer
+                                  minimum: 0
+                              required:
+                                - operation
+                                - value
+                        ZWip:
+                          description: The Z WIP stock quantity.
+                          type: object
+                          additionalProperties: false
+                          properties:
+                            operation:
+                              type: string
+                              enum:
+                                - add
+                                - subtract
+                                - set
+                            value:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - operation
+                            - value
+                  required:
+                    - variantRef
+                    - quantity
+              purchaseOrderId:
+                allOf:
+                  - $ref: '#/components/schemas/Id'
+                description: The purchase order id related to the stock that is being added or subtracted from the pickface
+            required:
+              - enabled
+          examples:
+            singleVariantAdd:
+              $ref: '#/components/examples/UpdatePickfaceSingleVariantAdd'
+            singleVariantSubtract:
+              $ref: '#/components/examples/UpdatePickfaceSingleVariantSubtract'
+            multipleVariants:
+              $ref: '#/components/examples/UpdatePickfaceMultipleVariants'
+    updatePickfaces:
+      description: Update pickfaces in bulk schema
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              pickfaces:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      $ref: '#/components/schemas/Id'
+                    name:
+                      type: string
+                      description: 'A user defined name for the pickface, if this is not provided the location will be used as the name.'
+                      nullable: true
+                      maxLength: 255
+                    enabled:
+                      type: boolean
+                      description: Whether the pickface is enabled
+                    mixedContents:
+                      type: boolean
+                      description: Whether the pickface can contain mixed contents.
+                    bulk:
+                      type: boolean
+                      description: Whether the pickface is used for bulk storage
+                    containerTypeId:
+                      $ref: '#/components/schemas/Id'
+                    zoneId:
+                      $ref: '#/components/schemas/NullableId'
+                    distanceFromLabelPrinter:
+                      type: number
+                      description: The distance from the nearest label printer to the pickface in centimeters. This is used for put away recommendations.
+                      nullable: true
+                      minimum: 0
+                      maximum: 10000
+                      example: 1.52
+                  required:
+                    - id
+            required:
+              - pickfaces
+    MoveStock:
+      description: Move stock from one pickface to another
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              variantRef:
+                type: string
+                description: The variant to move from the pickface
+              quantity:
+                type: integer
+                description: The quantity to move from the pickface
+              toPickfaceRef:
+                type: string
+                description: The pickface to move the stock to
+            required:
+              - variantRef
+              - quantity
+              - toPickfaceRef
+          examples:
+            default:
+              value:
+                variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                quantity: 1
+                toPickfaceRef: 'https://api.podos.io/v1/pickfaces/14881040-0ab4-11ee-b54d-4201c0a8a013'
+    pickfaceIssue:
+      description: pickface issue schema
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              issueRef:
+                $ref: '#/components/schemas/IssueRef'
+    wrongContentsIssue:
+      description: pickface issue schema
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              issueRef:
+                $ref: '#/components/schemas/IssueRef'
+              variantRef:
+                $ref: '#/components/schemas/VariantRef'
+  responses:
+    Pickface:
+      description: Pickface schema
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Pickface'
+          examples:
+            default:
+              $ref: '#/components/examples/Pickface'
+    Pickfaces:
+      description: Array of Pickface schemas
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              pickfaces:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pickface'
+              nextPageToken:
+                type: integer
+                description: The token referencing the next page number
+                nullable: true
+              total:
+                type: integer
+                description: The total number of pickfaces that match the given filters
+          examples:
+            default:
+              $ref: '#/components/examples/Pickfaces'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotAuthorised:
+      description: Not authorised to access this resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Refuse to authorize
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ConflictResponse:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ServerError:
+      description: Unknown server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    Id:
+      type: string
+      title: Identifier
+      description: Unique object identifier
+      format: uuid
+    NullableId:
+      type: string
+      title: Identifier
+      description: Unique object identifier
+      format: uuid
+      nullable: true
+    Ref:
+      type: string
+      title: Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/pickfaces/14881040-0ab4-11ee-b54d-4201c0a8a013'
+      format: uri
+    Pickface:
+      type: object
+      description: 'A warehouse pickface (storage location) containing stock items, with information about its contents, fullness, and container type.'
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of the pickface.
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/Ref'
+          description: A URI reference to this pickface resource.
+        barcode:
+          type: string
+          description: The barcode of the pickface
+        zone:
+          type: object
+          additionalProperties: false
+          nullable: true
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            ref:
+              $ref: '#/components/schemas/Ref'
+            name:
+              type: string
+              description: The name of the zone the pickface is in
+        code:
+          type: string
+          description: 'The human readable location of the pickface, if a name is provided this will be the name.'
+          example: 1 Wf 49
+        enabled:
+          type: boolean
+        mixedContents:
+          type: boolean
+          description: Whether the pickface can contain mixed contents.
+        bulk:
+          type: boolean
+          description: Whether the pickface is used for bulk storage and not for picking
+        containerType:
+          type: object
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            ref:
+              $ref: '#/components/schemas/ContainerTypeRef'
+        fullness:
+          type: number
+          description: The percentage of the pickface that has been taken up by its contents
+        lastPicked:
+          allOf:
+            - $ref: '#/components/schemas/PickfaceLog'
+            - description: The last time the pickface was picked from
+        lastRestocked:
+          allOf:
+            - $ref: '#/components/schemas/PickfaceLog'
+            - description: The last time the pickface was restocked
+        issue:
+          type: object
+          nullable: true
+          description: The open issue for the pickface
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            ref:
+              $ref: '#/components/schemas/IssueRef'
+        contents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              variantRef:
+                $ref: '#/components/schemas/VariantRef'
+              ownerProjectId:
+                type: string
+                description: 'The ID of the project that the contents belongs to. For example, if you had a 3PL item this would be the project that created the product.'
+                nullable: true
+              quantity:
+                type: object
+                additionalProperties: false
+                properties:
+                  total:
+                    type: integer
+                    description: How many are in the box
+                  available:
+                    type: integer
+                    description: How many are available to reserve
+                  reserved:
+                    type: integer
+                    description: How many are pending some action e.g. to be picked
+                  ZWip:
+                    type: integer
+                    description: 'The amount of stock in the pickface that is awaiting some interaction with a third party system, e.g. a custom ordering system. This value does not interact with PodOS systems.'
+              metadata:
+                type: object
+                additionalProperties: false
+                nullable: true
+                description: Any additional metadata
+                properties:
+                  title:
+                    type: string
+                    nullable: true
+                    description: The title of the product
+                  sku:
+                    type: string
+                    nullable: true
+                    description: The SKU of the product
+                  variantSku:
+                    type: string
+                    nullable: true
+                    description: The SKU of the variant
+                  frontImage:
+                    type: string
+                    nullable: true
+                    description: The image of the front of the product
+                  backImage:
+                    type: string
+                    nullable: true
+                    description: The image of the back of the product
+                  attributes:
+                    $ref: '#/components/schemas/VariantAttributes'
+                required:
+                  - title
+                  - sku
+            required:
+              - variantRef
+              - ownerProjectId
+              - quantity
+              - metadata
+        distanceFromLabelPrinter:
+          type: number
+          nullable: true
+          description: The distance from the nearest label printer to the pickface in centimeters.
+      required:
+        - id
+        - ref
+        - barcode
+        - zone
+        - code
+        - enabled
+        - mixedContents
+        - bulk
+        - containerType
+        - fullness
+        - lastPicked
+        - lastRestocked
+        - issue
+        - contents
+        - distanceFromLabelPrinter
+    ContainerType:
+      type: object
+      title: Pickface Container Type
+      description: The factory container the pickface is within
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        ref:
+          $ref: '#/components/schemas/Ref'
+        name:
+          type: string
+          example: Standard
+        width:
+          type: number
+          description: The width of the container in millimetres
+        depth:
+          type: number
+          description: The depth of the container in millimetres
+        height:
+          type: number
+          description: The height of the container in millimetres
+      required:
+        - id
+        - ref
+        - name
+    PickfaceLog:
+      readOnly: true
+      type: object
+      nullable: true
+      description: 'A log entry recording an action performed on a pickface (e.g. pick, restock, adjustment).'
+      additionalProperties: false
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: The unique identifier of this log entry.
+        userRef:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          description: A reference to the user who performed the action.
+        action:
+          type: string
+          description: The action that was taken
+        reason:
+          type: string
+          nullable: true
+          description: The reason for the action
+        createdAt:
+          type: string
+          format: date-time
+          description: ISO 8601 Created at timestamp
+          example: '2019-02-01T12:47:00Z'
+      required:
+        - id
+        - userRef
+        - action
+        - reason
+        - createdAt
+    ApiError:
+      type: object
+      description: Represents an error returned by the API.
+      properties:
+        code:
+          type: string
+          description: A machine-readable error code identifying the type of error.
+        message:
+          type: string
+          description: A human-readable message providing more details about the error.
+      required:
+        - message
+    DeviceRef:
+      type: string
+      title: Device Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/devices/f3f7b175-f325-4fd3-9ea5-4e121edc93d2'
+      format: uri
+    UserRef:
+      type: string
+      title: User Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/users/f6fa9682-30a5-4ffe-8fd2-265e88aa84bb'
+      format: uri
+    VariantRef:
+      type: string
+      title: Warehouse Variant Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+      format: uri
+    IssueRef:
+      type: string
+      title: Issue Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/warehouse/issues/76ce27c9-d8a0-4325-ab65-890a8ffa472d'
+      format: uri
+    ContainerTypeRef:
+      type: string
+      title: Container Type Reference
+      description: A reference to the resource location
+      example: 'https://api.podos.io/v1/pickfaces/container-types/b2f5e76c-328f-44d0-8a3c-6d8271e663f0'
+      format: uri
+    VariantAttributes:
+      type: array
+      title: VariantAttributes
+      description: 'Attributes associated to a variant such as Colour and Size. An attribute can have thumbnail type of `text`, `color`, or `image`.'
+      x-examples:
+        Example 1:
+          - name: size
+            value: XXL
+            thumbnail:
+              type: text
+              value: 2XL
+        Example 2:
+          - name: color
+            value: Red
+            thumbnail:
+              type: color
+              value: '#FF0000'
+      items:
+        type: object
+        title: VariantAttribute
+        properties:
+          name:
+            description: Attribute name
+            type: string
+            example: Colour
+          value:
+            description: Attribute value
+            type: string
+            example: Tie Dye
+          thumbnail:
+            description: Attribute thumbnail
+            type: object
+            required:
+              - type
+              - value
+            properties:
+              type:
+                type: string
+                enum:
+                  - text
+                  - color
+                  - image
+              value:
+                type: string
+                example: '#000'
+            example:
+              type: image
+              value: 'https://images.podos.io/thumbnail-image.jpg'
+        required:
+          - name
+          - value
+  examples:
+    Pickface:
+      value:
+        id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+        ref: 'https://api.podos.io/v1/pickfaces/14881040-0ab4-11ee-b54d-4201c0a8a013'
+        barcode: '1234567890'
+        zone:
+          id: 59c2cf4e-8707-4969-8300-e3027bae1040
+          ref: 'https://api.podos.io/v1/warehouse/zones/59c2cf4e-8707-4969-8300-e3027bae1040'
+          name: Bulk
+        code: 1 Wf 49
+        enabled: true
+        mixedContents: false
+        bulk: false
+        containerType:
+          id: b2f5e76c-328f-44d0-8a3c-6d8271e663f0
+          ref: 'https://api.podos.io/v1/pickfaces/container-types/b2f5e76c-328f-44d0-8a3c-6d8271e663f0'
+        fullness: 65
+        lastPicked:
+          id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+          userRef: 'https://api.podos.io/v1/users/0723532f-3c08-4e75-9cac-bf14e472ca27'
+          action: pick
+          reason: Example reason
+          createdAt: '2022-01-01T00:00:00Z'
+        lastRestocked:
+          id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+          userRef: 'https://api.podos.io/v1/users/0723532f-3c08-4e75-9cac-bf14e472ca27'
+          action: Added +1
+          reason: Example reason
+          createdAt: '2022-01-01T00:00:00Z'
+        issue:
+          id: 76ce27c9-d8a0-4325-ab65-890a8ffa472d
+          ref: 'https://api.podos.io/v1/warehouse/issues/76ce27c9-d8a0-4325-ab65-890a8ffa472d'
+        contents:
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+            ownerProjectId: example-project-123
+            quantity:
+              total: 4
+              available: 3
+              reserved: 1
+              ZWip: 0
+            metadata:
+              title: Example product
+              sku: '1234567890'
+              frontImage: 'https://example.com/image.jpg'
+              backImage: null
+              attributes:
+                - name: size
+                  value: XXL
+                - name: color
+                  value: Red
+        distanceFromLabelPrinter: 1.52
+    Pickfaces:
+      value:
+        pickfaces:
+          - id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+            ref: 'https://api.podos.io/v1/pickfaces/14881040-0ab4-11ee-b54d-4201c0a8a013'
+            barcode: '1234567890'
+            code: 1 Wf 49
+            zone: null
+            mixedContents: false
+            bulk: false
+            containerType:
+              id: 9251b9b5-6cb3-4f47-8274-a78738f3a609
+              ref: 'https://api.podos.io/v1/pickfaces/container-types/b2f5e76c-328f-44d0-8a3c-6d8271e663f0'
+            enabled: true
+            fullness: 70
+            lastPicked:
+              id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+              userRef: 'https://api.podos.io/v1/users/0723532f-3c08-4e75-9cac-bf14e472ca27'
+              action: pick
+              reason: Example reason
+              createdAt: '2022-01-01T00:00:00Z'
+            lastRestocked:
+              id: 14881040-0ab4-11ee-b54d-4201c0a8a013
+              userRef: 'https://api.podos.io/v1/users/0723532f-3c08-4e75-9cac-bf14e472ca27'
+              action: Added +1
+              reason: Example reason
+              createdAt: '2022-01-01T00:00:00Z'
+            issue:
+              id: 76ce27c9-d8a0-4325-ab65-890a8ffa472d
+              ref: 'https://api.podos.io/v1/warehouse/issues/76ce27c9-d8a0-4325-ab65-890a8ffa472d'
+            contents:
+              - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+                ownerProjectId: example-project-123
+                quantity:
+                  total: 4
+                  available: 3
+                  reserved: 1
+                  ZWip: 0
+                metadata:
+                  title: Example product
+                  sku: '1234567890'
+                  frontImage: 'https://example.com/image.jpg'
+                  backImage: 'https://example.com/image2.jpg'
+                  attributes:
+                    - name: size
+                      value: XXL
+                    - name: color
+                      value: Red
+            distanceFromLabelPrinter: 1.52
+        nextPageToken: 2
+    UpdatePickfaceSingleVariantAdd:
+      value:
+        enabled: true
+        contents:
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+            quantity:
+              available:
+                operation: add
+                value: 5
+              ZWip:
+                operation: add
+                value: 5
+    UpdatePickfaceSingleVariantSubtract:
+      value:
+        enabled: true
+        contents:
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/9251b9b5-6cb3-4f47-8274-a78738f3a609'
+            quantity:
+              available:
+                operation: subtract
+                value: 5
+              ZWip:
+                operation: subtract
+                value: 5
+    UpdatePickfaceMultipleVariants:
+      value:
+        enabled: true
+        containerTypeId: 7dec101c-8e6a-4010-a476-6050ce4a8152
+        zoneId: cc814fb0-9617-4e3a-8082-11abcc79b4af
+        mixedContents: true
+        bulk: true
+        name: Bulk Container 1
+        distanceFromLabelPrinter: 1.52
+        contents:
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/a1b2c3d4-5e6f-7a8b-9c0d-e1f2a3b4c5d6'
+            quantity:
+              available: 5
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/b2c3d4e5-6f7a-8b9c-0d1e-f2a3b4c5d6e7'
+            quantity:
+              available: 10
+          - variantRef: 'https://api.podos.io/v1/warehouse/catalog/variants/c3d4e5f6-7a8b-9c0d-1e2f-a3b4c5d6e7f8'
+            quantity:
+              available: 15
+  securitySchemes:
+    api-key:
+      name: Authorization
+      type: apiKey
+      in: header
+      description: API key authentication. Pass your API key in the Authorization header.
+    session-oauth:
+      type: oauth2
+      description: OAuth 2.0 password flow authentication. Obtain a token from the token URL using your credentials.
+      flows:
+        password:
+          tokenUrl: 'https://podos.io/omnis/v3/dashboard/user/token'
+          scopes: {}
+security:
+  - api-key: []
+  - session-oauth: []
