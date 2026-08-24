@@ -228,7 +228,7 @@ func (c *Client) ConfirmEcommerceOrder(ctx context.Context, orderID string, req 
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) GetEcommerceOrderInvoice(ctx context.Context, orderID string) ([]byte, error) {
-	return c.doRaw(ctx, requestSpec{method: "GET", path: "/api/v1/orders/" + orderID + "/invoice"})
+	return c.doRequest(ctx, requestSpec{method: "GET", path: "/api/v1/orders/" + orderID + "/invoice"})
 }
 
 // EcommerceCustomProductApplication is a design application (print

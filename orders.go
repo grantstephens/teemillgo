@@ -84,8 +84,9 @@ type orderItem struct {
 const merchantReferenceMaxLen = 20
 
 func truncateMerchantReference(s string) string {
-	if len(s) > merchantReferenceMaxLen {
-		return s[:merchantReferenceMaxLen]
+	runes := []rune(s)
+	if len(runes) > merchantReferenceMaxLen {
+		return string(runes[:merchantReferenceMaxLen])
 	}
 	return s
 }
@@ -313,7 +314,7 @@ func (c *Client) ExportOrders(ctx context.Context, req ExportOrdersRequest) ([]b
 	if req.DateFilterType != "" {
 		query.Set("dateFilterType", req.DateFilterType)
 	}
-	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/orders/export", query: query})
+	body, err := c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/orders/export", query: query})
 	if err != nil {
 		return nil, fmt.Errorf("teemillgo: export orders: %w", err)
 	}
@@ -539,7 +540,7 @@ func (c *Client) RetryOrderPlatformPayment(ctx context.Context, orderID string) 
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) GetOrderInvoice(ctx context.Context, orderID string) ([]byte, error) {
-	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/orders/" + orderID + "/invoice"})
+	body, err := c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/orders/" + orderID + "/invoice"})
 	if err != nil {
 		return nil, fmt.Errorf("teemillgo: get order invoice: %w", err)
 	}

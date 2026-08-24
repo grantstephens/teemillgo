@@ -1,12 +1,8 @@
 package teemillgo
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 )
 
@@ -69,65 +65,6 @@ func (c *Client) makePublic(ctx context.Context, fileID string) (publicURL strin
 	return body.PublicURL, nil
 }
 
-// doRaw executes req against the PodOS API exactly like do, but returns the
-// raw response body instead of JSON-decoding it. Used for endpoints that
-// return file bytes rather than JSON, e.g. DownloadFile and
-// DownloadPublicFile.
-func (c *Client) doRaw(ctx context.Context, req requestSpec) ([]byte, error) {
-	query := url.Values{}
-	for k, vals := range req.query {
-		query[k] = append([]string(nil), vals...)
-	}
-	query.Set("project", c.project)
-
-	fullURL := c.baseURL + req.path + "?" + query.Encode()
-
-	var bodyReader io.Reader
-	contentType := req.contentType
-	switch {
-	case req.rawBody != nil:
-		bodyReader = bytes.NewReader(req.rawBody)
-	case req.jsonBody != nil:
-		payload, err := json.Marshal(req.jsonBody)
-		if err != nil {
-			return nil, fmt.Errorf("teemillgo: marshal request body: %w", err)
-		}
-		bodyReader = bytes.NewReader(payload)
-		if contentType == "" {
-			contentType = "application/json"
-		}
-	}
-
-	httpReq, err := http.NewRequestWithContext(ctx, req.method, fullURL, bodyReader)
-	if err != nil {
-		return nil, fmt.Errorf("teemillgo: build request: %w", err)
-	}
-	httpReq.Header.Set("Authorization", c.apiKey)
-	if contentType != "" {
-		httpReq.Header.Set("Content-Type", contentType)
-	}
-	for k, v := range req.headers {
-		httpReq.Header.Set(k, v)
-	}
-
-	resp, err := c.http.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("teemillgo: %s %s: %w", req.method, req.path, err)
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("teemillgo: %s %s: read response: %w", req.method, req.path, err)
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &APIError{StatusCode: resp.StatusCode, Method: req.method, Path: req.path, Body: respBody}
-	}
-
-	return respBody, nil
-}
-
 // DriveFileMetadata is the metadata PodOS Drive tracks for an uploaded
 // file.
 type DriveFileMetadata struct {
@@ -140,11 +77,11 @@ type DriveFileMetadata struct {
 	PublicURL string   `json:"publicUrl"`
 }
 
-// Healthz reports whether the Drive API is up.
+// DriveHealthz reports whether the Drive API is up.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) Healthz(ctx context.Context) error {
+func (c *Client) DriveHealthz(ctx context.Context) error {
 	return c.do(ctx, requestSpec{method: "GET", path: "/v1/drive/healthz"}, nil)
 }
 
@@ -153,7 +90,7 @@ func (c *Client) Healthz(ctx context.Context) error {
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) DownloadFile(ctx context.Context, fileID string) ([]byte, error) {
-	return c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/drive/files/" + fileID})
+	return c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/drive/files/" + fileID})
 }
 
 // UploadFileAs uploads content to Drive under a caller-chosen fileID,
@@ -165,7 +102,7 @@ func (c *Client) UploadFileAs(ctx context.Context, fileID string, content []byte
 	var out DriveFileMetadata
 	err := c.do(ctx, requestSpec{
 		method:      "POST",
-		path:        "/v1/drive/files/" + fileID,
+		path:        "/v1/drive/files/" + url.PathEscape(fileID),
 		rawBody:     content,
 		contentType: contentType,
 	}, &out)
@@ -175,28 +112,30 @@ func (c *Client) UploadFileAs(ctx context.Context, fileID string, content []byte
 	return out, nil
 }
 
-// DeleteFile permanently deletes a file and its metadata.
+// DeleteDriveFile permanently deletes a file and its metadata.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) DeleteFile(ctx context.Context, fileID string) error {
+func (c *Client) DeleteDriveFile(ctx context.Context, fileID string) error {
 	return c.do(ctx, requestSpec{method: "DELETE", path: "/v1/drive/files/" + fileID}, nil)
 }
 
 // DownloadPublicFile downloads the raw content of a file that has been
-// marked public, without requiring authentication.
+// marked public. Per the PodOS spec, this endpoint does not require
+// authentication — but this client sends its Authorization header on every
+// request regardless, including this one.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) DownloadPublicFile(ctx context.Context, project, fileID string) ([]byte, error) {
-	return c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/drive/public/" + project + "/files/" + fileID})
+	return c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/drive/public/" + url.PathEscape(project) + "/files/" + fileID})
 }
 
-// ListMetadata lists file metadata for the project.
+// ListDriveMetadata lists file metadata for the project.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) ListMetadata(ctx context.Context) ([]DriveFileMetadata, error) {
+func (c *Client) ListDriveMetadata(ctx context.Context) ([]DriveFileMetadata, error) {
 	var out struct {
 		Metadata []DriveFileMetadata `json:"metadata"`
 	}
@@ -206,11 +145,11 @@ func (c *Client) ListMetadata(ctx context.Context) ([]DriveFileMetadata, error) 
 	return out.Metadata, nil
 }
 
-// GetMetadata retrieves the metadata for a single file.
+// GetDriveMetadata retrieves the metadata for a single file.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) GetMetadata(ctx context.Context, fileID string) (DriveFileMetadata, error) {
+func (c *Client) GetDriveMetadata(ctx context.Context, fileID string) (DriveFileMetadata, error) {
 	var out DriveFileMetadata
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/drive/metadata/" + fileID}, &out); err != nil {
 		return DriveFileMetadata{}, err
@@ -218,19 +157,19 @@ func (c *Client) GetMetadata(ctx context.Context, fileID string) (DriveFileMetad
 	return out, nil
 }
 
-// DriveSyncResult reports the outcome of a TriggerSync call.
+// DriveSyncResult reports the outcome of a TriggerDriveSync call.
 type DriveSyncResult struct {
 	Attempted  int `json:"attempted"`
 	Successful int `json:"successful"`
 	Existing   int `json:"existing"`
 }
 
-// TriggerSync migrates files from a previous storage system into the
+// TriggerDriveSync migrates files from a previous storage system into the
 // current Drive project. Files already present in Drive are skipped.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) TriggerSync(ctx context.Context) (DriveSyncResult, error) {
+func (c *Client) TriggerDriveSync(ctx context.Context) (DriveSyncResult, error) {
 	var out DriveSyncResult
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/drive/sync"}, &out); err != nil {
 		return DriveSyncResult{}, err
@@ -246,11 +185,11 @@ type DriveSyncStatus struct {
 	Pending int `json:"pending"`
 }
 
-// GetSyncStatus reports the progress of the file migration into Drive.
+// GetDriveSyncStatus reports the progress of the file migration into Drive.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) GetSyncStatus(ctx context.Context) (DriveSyncStatus, error) {
+func (c *Client) GetDriveSyncStatus(ctx context.Context) (DriveSyncStatus, error) {
 	var out DriveSyncStatus
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/drive/sync/status"}, &out); err != nil {
 		return DriveSyncStatus{}, err
@@ -265,12 +204,12 @@ type DriveTag struct {
 	Count int    `json:"count"`
 }
 
-// ListTags lists all tags used across files in the project, with their
+// ListDriveTags lists all tags used across files in the project, with their
 // usage counts.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) ListTags(ctx context.Context) ([]DriveTag, error) {
+func (c *Client) ListDriveTags(ctx context.Context) ([]DriveTag, error) {
 	var out struct {
 		Tags []DriveTag `json:"tags"`
 	}
@@ -289,11 +228,11 @@ type DriveProject struct {
 	DeletedAt string `json:"deletedAt,omitempty"`
 }
 
-// ListAdminProjects lists all configured Drive projects.
+// ListDriveAdminProjects lists all configured Drive projects.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) ListAdminProjects(ctx context.Context) ([]DriveProject, error) {
+func (c *Client) ListDriveAdminProjects(ctx context.Context) ([]DriveProject, error) {
 	var out struct {
 		Projects []DriveProject `json:"projects"`
 	}
@@ -303,12 +242,12 @@ func (c *Client) ListAdminProjects(ctx context.Context) ([]DriveProject, error) 
 	return out.Projects, nil
 }
 
-// GetAdminProject retrieves the configuration details of a specific Drive
-// project.
+// GetDriveAdminProject retrieves the configuration details of a specific
+// Drive project.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) GetAdminProject(ctx context.Context, projectID string) (DriveProject, error) {
+func (c *Client) GetDriveAdminProject(ctx context.Context, projectID string) (DriveProject, error) {
 	var out DriveProject
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/drive/admin/projects/" + projectID}, &out); err != nil {
 		return DriveProject{}, err
@@ -316,12 +255,12 @@ func (c *Client) GetAdminProject(ctx context.Context, projectID string) (DrivePr
 	return out, nil
 }
 
-// CreateAdminProject provisions a new Drive project with the given cloud
-// storage service account credentials.
+// CreateDriveAdminProject provisions a new Drive project with the given
+// cloud storage service account credentials.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) CreateAdminProject(ctx context.Context, projectID string, serviceAccount map[string]any) (DriveProject, error) {
+func (c *Client) CreateDriveAdminProject(ctx context.Context, projectID string, serviceAccount map[string]any) (DriveProject, error) {
 	var out DriveProject
 	err := c.do(ctx, requestSpec{
 		method: "POST",
@@ -336,12 +275,12 @@ func (c *Client) CreateAdminProject(ctx context.Context, projectID string, servi
 	return out, nil
 }
 
-// UpdateAdminProject updates an existing Drive project's cloud storage
+// UpdateDriveAdminProject updates an existing Drive project's cloud storage
 // service account credentials.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) UpdateAdminProject(ctx context.Context, projectID string, serviceAccount map[string]any) (DriveProject, error) {
+func (c *Client) UpdateDriveAdminProject(ctx context.Context, projectID string, serviceAccount map[string]any) (DriveProject, error) {
 	var out DriveProject
 	err := c.do(ctx, requestSpec{
 		method: "PATCH",
@@ -356,12 +295,12 @@ func (c *Client) UpdateAdminProject(ctx context.Context, projectID string, servi
 	return out, nil
 }
 
-// DeleteAdminProject permanently removes a Drive project and all its
+// DeleteDriveAdminProject permanently removes a Drive project and all its
 // associated configuration.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) DeleteAdminProject(ctx context.Context, projectID string) error {
+func (c *Client) DeleteDriveAdminProject(ctx context.Context, projectID string) error {
 	return c.do(ctx, requestSpec{method: "DELETE", path: "/v1/drive/admin/projects/" + projectID}, nil)
 }
 
@@ -380,12 +319,12 @@ type DriveProjectMetrics struct {
 	} `json:"storage"`
 }
 
-// GetAdminProjectMetrics retrieves storage and usage metrics for a
+// GetDriveAdminProjectMetrics retrieves storage and usage metrics for a
 // specific Drive project within the given ISO 8601 time range.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) GetAdminProjectMetrics(ctx context.Context, projectID, start, end string) (DriveProjectMetrics, error) {
+func (c *Client) GetDriveAdminProjectMetrics(ctx context.Context, projectID, start, end string) (DriveProjectMetrics, error) {
 	query := url.Values{}
 	query.Set("start", start)
 	query.Set("end", end)
@@ -403,18 +342,18 @@ func (c *Client) GetAdminProjectMetrics(ctx context.Context, projectID, start, e
 }
 
 // DriveMetrics carries storage usage metrics for one Drive project, as
-// returned by GetAdminMetrics's aggregate-across-all-projects listing.
+// returned by GetDriveAdminMetrics's aggregate-across-all-projects listing.
 type DriveMetrics struct {
 	Project string `json:"project"`
 	DriveProjectMetrics
 }
 
-// GetAdminMetrics retrieves aggregated storage and usage metrics across
-// all Drive projects within the given ISO 8601 time range.
+// GetDriveAdminMetrics retrieves aggregated storage and usage metrics
+// across all Drive projects within the given ISO 8601 time range.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
-func (c *Client) GetAdminMetrics(ctx context.Context, start, end string) ([]DriveMetrics, error) {
+func (c *Client) GetDriveAdminMetrics(ctx context.Context, start, end string) ([]DriveMetrics, error) {
 	query := url.Values{}
 	query.Set("start", start)
 	query.Set("end", end)

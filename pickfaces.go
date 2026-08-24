@@ -141,6 +141,14 @@ type ListPickfacesResult struct {
 	Total         int  // total pickfaces matching the given filters
 }
 
+// pickfaceListResponse is the shared JSON response envelope decoded by
+// ListPickfaces, BulkUpdatePickfaces, and SuggestPickfaces.
+type pickfaceListResponse struct {
+	Pickfaces     []Pickface `json:"pickfaces"`
+	NextPageToken *int       `json:"nextPageToken"`
+	Total         int        `json:"total"`
+}
+
 // ListPickfaces lists pickfaces paginated into chunks. Pickfaces contain
 // useful information such as the items they contain and their level of
 // fullness.
@@ -168,11 +176,7 @@ func (c *Client) ListPickfaces(ctx context.Context, req ListPickfacesRequest) (L
 		query.Set("updatedEnd", req.UpdatedEnd)
 	}
 
-	var out struct {
-		Pickfaces     []Pickface `json:"pickfaces"`
-		NextPageToken *int       `json:"nextPageToken"`
-		Total         int        `json:"total"`
-	}
+	var out pickfaceListResponse
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/pickfaces", query: query}, &out); err != nil {
 		return ListPickfacesResult{}, fmt.Errorf("teemillgo: list pickfaces: %w", err)
 	}
@@ -206,11 +210,7 @@ type BulkUpdatePickfacesRequest struct {
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) BulkUpdatePickfaces(ctx context.Context, req BulkUpdatePickfacesRequest) (ListPickfacesResult, error) {
-	var out struct {
-		Pickfaces     []Pickface `json:"pickfaces"`
-		NextPageToken *int       `json:"nextPageToken"`
-		Total         int        `json:"total"`
-	}
+	var out pickfaceListResponse
 	if err := c.do(ctx, requestSpec{method: "PATCH", path: "/v1/pickfaces", jsonBody: req}, &out); err != nil {
 		return ListPickfacesResult{}, fmt.Errorf("teemillgo: bulk update pickfaces: %w", err)
 	}
@@ -263,6 +263,11 @@ type PickfaceContentUpdate struct {
 // omitted from the request, while a non-nil pointer to false is sent as
 // false on the wire.
 type UpdatePickfaceRequest struct {
+	// Enabled is always sent, and its Go zero value is false. If you leave
+	// it unset — e.g. when building an UpdatePickfaceRequest only to touch
+	// Contents for a stock-only update — this call will also silently
+	// disable the pickface as a side effect. You MUST set Enabled
+	// explicitly (typically to true) on every call.
 	Enabled                  bool                    `json:"enabled"`
 	ContainerTypeID          string                  `json:"containerTypeId,omitempty"`
 	ZoneID                   string                  `json:"zoneId,omitempty"`
@@ -278,6 +283,11 @@ type UpdatePickfaceRequest struct {
 
 // UpdatePickface updates a single pickface: its config, container/zone
 // assignment, and/or contents (stock quantities).
+//
+// req.Enabled is always sent and defaults to its Go zero value (false) if
+// left unset — see UpdatePickfaceRequest.Enabled. Set it explicitly on
+// every call, or a stock-only or metadata-only update will also disable
+// the pickface.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
@@ -396,7 +406,7 @@ func (c *Client) ExportPickfaces(ctx context.Context, req ExportPickfacesRequest
 	if req.CostMode != "" {
 		query.Set("costMode", req.CostMode)
 	}
-	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/pickfaces/export", query: query})
+	body, err := c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/pickfaces/export", query: query})
 	if err != nil {
 		return nil, fmt.Errorf("teemillgo: export pickfaces: %w", err)
 	}
@@ -413,7 +423,7 @@ type PrintPickfaceLabelRequest struct {
 // for this operation is 204 No Content ("Label printed"): the label is
 // printed server-side to the physical device identified by DeviceRef, not
 // returned as file bytes — so this method returns only an error, like
-// DeletePickface, rather than reusing doRaw.
+// DeletePickface, rather than reusing doRequest.
 //
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
@@ -460,11 +470,7 @@ func (c *Client) SuggestPickfaces(ctx context.Context, req SuggestPickfacesReque
 		query.Set("bulk", "true")
 	}
 
-	var out struct {
-		Pickfaces     []Pickface `json:"pickfaces"`
-		NextPageToken *int       `json:"nextPageToken"`
-		Total         int        `json:"total"`
-	}
+	var out pickfaceListResponse
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/pickfaces/suggest", query: query}, &out); err != nil {
 		return ListPickfacesResult{}, fmt.Errorf("teemillgo: suggest pickfaces: %w", err)
 	}

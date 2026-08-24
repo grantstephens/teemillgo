@@ -158,7 +158,7 @@ type ExportGFNTransactionsRequest struct {
 // Ported from the OpenAPI spec only — not yet exercised against the live
 // PodOS API.
 func (c *Client) ExportGFNTransactions(ctx context.Context, req ExportGFNTransactionsRequest) ([]byte, error) {
-	return c.doRaw(ctx, requestSpec{method: "POST", path: "/v1/gfn/transactions/export", jsonBody: req})
+	return c.doRequest(ctx, requestSpec{method: "POST", path: "/v1/gfn/transactions/export", jsonBody: req})
 }
 
 // GFNCatalogProductAttributeValue is one selectable value (e.g. "Black")

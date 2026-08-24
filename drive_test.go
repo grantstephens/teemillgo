@@ -84,7 +84,7 @@ func TestUploadArtwork_MakePublicFails(t *testing.T) {
 	}
 }
 
-func TestHealthz_Success(t *testing.T) {
+func TestDriveHealthz_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/healthz" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -94,19 +94,19 @@ func TestHealthz_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.Healthz(context.Background()); err != nil {
-		t.Fatalf("Healthz() error = %v", err)
+	if err := c.DriveHealthz(context.Background()); err != nil {
+		t.Fatalf("DriveHealthz() error = %v", err)
 	}
 }
 
-func TestHealthz_ServerError(t *testing.T) {
+func TestDriveHealthz_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.Healthz(context.Background()); err == nil {
+	if err := c.DriveHealthz(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
@@ -195,7 +195,7 @@ func TestUploadFileAs_Conflict(t *testing.T) {
 	}
 }
 
-func TestDeleteFile_Success(t *testing.T) {
+func TestDeleteDriveFile_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/v1/drive/files/file-1" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -205,12 +205,12 @@ func TestDeleteFile_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.DeleteFile(context.Background(), "file-1"); err != nil {
-		t.Fatalf("DeleteFile() error = %v", err)
+	if err := c.DeleteDriveFile(context.Background(), "file-1"); err != nil {
+		t.Fatalf("DeleteDriveFile() error = %v", err)
 	}
 }
 
-func TestDeleteFile_NotFound(t *testing.T) {
+func TestDeleteDriveFile_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"file not found"}`))
@@ -218,7 +218,7 @@ func TestDeleteFile_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.DeleteFile(context.Background(), "missing-file"); err == nil {
+	if err := c.DeleteDriveFile(context.Background(), "missing-file"); err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
@@ -258,7 +258,7 @@ func TestDownloadPublicFile_NotFound(t *testing.T) {
 	}
 }
 
-func TestListMetadata_Success(t *testing.T) {
+func TestListDriveMetadata_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/metadata" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -269,28 +269,28 @@ func TestListMetadata_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.ListMetadata(context.Background())
+	got, err := c.ListDriveMetadata(context.Background())
 	if err != nil {
-		t.Fatalf("ListMetadata() error = %v", err)
+		t.Fatalf("ListDriveMetadata() error = %v", err)
 	}
 	if len(got) != 1 || got[0].File != "file-1" {
-		t.Errorf("ListMetadata() = %+v, want one entry with File=file-1", got)
+		t.Errorf("ListDriveMetadata() = %+v, want one entry with File=file-1", got)
 	}
 }
 
-func TestListMetadata_ServerError(t *testing.T) {
+func TestListDriveMetadata_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if _, err := c.ListMetadata(context.Background()); err == nil {
+	if _, err := c.ListDriveMetadata(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
 
-func TestGetMetadata_Success(t *testing.T) {
+func TestGetDriveMetadata_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/metadata/file-1" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -301,16 +301,16 @@ func TestGetMetadata_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.GetMetadata(context.Background(), "file-1")
+	got, err := c.GetDriveMetadata(context.Background(), "file-1")
 	if err != nil {
-		t.Fatalf("GetMetadata() error = %v", err)
+		t.Fatalf("GetDriveMetadata() error = %v", err)
 	}
 	if got.File != "file-1" || got.Mime != "image/png" {
-		t.Errorf("GetMetadata() = %+v, want File=file-1 Mime=image/png", got)
+		t.Errorf("GetDriveMetadata() = %+v, want File=file-1 Mime=image/png", got)
 	}
 }
 
-func TestGetMetadata_NotFound(t *testing.T) {
+func TestGetDriveMetadata_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"file not found"}`))
@@ -318,13 +318,13 @@ func TestGetMetadata_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.GetMetadata(context.Background(), "missing-file")
+	_, err := c.GetDriveMetadata(context.Background(), "missing-file")
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
 
-func TestTriggerSync_Success(t *testing.T) {
+func TestTriggerDriveSync_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/sync" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -335,29 +335,29 @@ func TestTriggerSync_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.TriggerSync(context.Background())
+	got, err := c.TriggerDriveSync(context.Background())
 	if err != nil {
-		t.Fatalf("TriggerSync() error = %v", err)
+		t.Fatalf("TriggerDriveSync() error = %v", err)
 	}
 	want := DriveSyncResult{Attempted: 100, Successful: 95, Existing: 5}
 	if got != want {
-		t.Errorf("TriggerSync() = %+v, want %+v", got, want)
+		t.Errorf("TriggerDriveSync() = %+v, want %+v", got, want)
 	}
 }
 
-func TestTriggerSync_ServerError(t *testing.T) {
+func TestTriggerDriveSync_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if _, err := c.TriggerSync(context.Background()); err == nil {
+	if _, err := c.TriggerDriveSync(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
 
-func TestGetSyncStatus_Success(t *testing.T) {
+func TestGetDriveSyncStatus_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/sync/status" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -368,29 +368,29 @@ func TestGetSyncStatus_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.GetSyncStatus(context.Background())
+	got, err := c.GetDriveSyncStatus(context.Background())
 	if err != nil {
-		t.Fatalf("GetSyncStatus() error = %v", err)
+		t.Fatalf("GetDriveSyncStatus() error = %v", err)
 	}
 	want := DriveSyncStatus{Total: 500, Synced: 350, Pending: 150}
 	if got != want {
-		t.Errorf("GetSyncStatus() = %+v, want %+v", got, want)
+		t.Errorf("GetDriveSyncStatus() = %+v, want %+v", got, want)
 	}
 }
 
-func TestGetSyncStatus_ServerError(t *testing.T) {
+func TestGetDriveSyncStatus_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if _, err := c.GetSyncStatus(context.Background()); err == nil {
+	if _, err := c.GetDriveSyncStatus(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
 
-func TestListTags_Success(t *testing.T) {
+func TestListDriveTags_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/tags" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -401,29 +401,29 @@ func TestListTags_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.ListTags(context.Background())
+	got, err := c.ListDriveTags(context.Background())
 	if err != nil {
-		t.Fatalf("ListTags() error = %v", err)
+		t.Fatalf("ListDriveTags() error = %v", err)
 	}
 	want := []DriveTag{{Name: "landscape", Count: 42}}
 	if len(got) != 1 || got[0] != want[0] {
-		t.Errorf("ListTags() = %+v, want %+v", got, want)
+		t.Errorf("ListDriveTags() = %+v, want %+v", got, want)
 	}
 }
 
-func TestListTags_ServerError(t *testing.T) {
+func TestListDriveTags_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if _, err := c.ListTags(context.Background()); err == nil {
+	if _, err := c.ListDriveTags(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
 
-func TestListAdminProjects_Success(t *testing.T) {
+func TestListDriveAdminProjects_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/admin/projects" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -434,28 +434,28 @@ func TestListAdminProjects_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.ListAdminProjects(context.Background())
+	got, err := c.ListDriveAdminProjects(context.Background())
 	if err != nil {
-		t.Fatalf("ListAdminProjects() error = %v", err)
+		t.Fatalf("ListDriveAdminProjects() error = %v", err)
 	}
 	if len(got) != 1 || got[0].ID != "my-project" {
-		t.Errorf("ListAdminProjects() = %+v, want one entry with ID=my-project", got)
+		t.Errorf("ListDriveAdminProjects() = %+v, want one entry with ID=my-project", got)
 	}
 }
 
-func TestListAdminProjects_ServerError(t *testing.T) {
+func TestListDriveAdminProjects_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if _, err := c.ListAdminProjects(context.Background()); err == nil {
+	if _, err := c.ListDriveAdminProjects(context.Background()); err == nil {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
 
-func TestGetAdminProject_Success(t *testing.T) {
+func TestGetDriveAdminProject_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/admin/projects/my-project" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -466,16 +466,16 @@ func TestGetAdminProject_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.GetAdminProject(context.Background(), "my-project")
+	got, err := c.GetDriveAdminProject(context.Background(), "my-project")
 	if err != nil {
-		t.Fatalf("GetAdminProject() error = %v", err)
+		t.Fatalf("GetDriveAdminProject() error = %v", err)
 	}
 	if got.ID != "my-project" {
-		t.Errorf("GetAdminProject() = %+v, want ID=my-project", got)
+		t.Errorf("GetDriveAdminProject() = %+v, want ID=my-project", got)
 	}
 }
 
-func TestGetAdminProject_NotFound(t *testing.T) {
+func TestGetDriveAdminProject_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"project not found"}`))
@@ -483,13 +483,13 @@ func TestGetAdminProject_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.GetAdminProject(context.Background(), "missing-project")
+	_, err := c.GetDriveAdminProject(context.Background(), "missing-project")
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
 
-func TestCreateAdminProject_Success(t *testing.T) {
+func TestCreateDriveAdminProject_Success(t *testing.T) {
 	var gotBody map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/drive/admin/projects/new-project" {
@@ -502,19 +502,19 @@ func TestCreateAdminProject_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.CreateAdminProject(context.Background(), "new-project", map[string]any{"type": "gcs"})
+	got, err := c.CreateDriveAdminProject(context.Background(), "new-project", map[string]any{"type": "gcs"})
 	if err != nil {
-		t.Fatalf("CreateAdminProject() error = %v", err)
+		t.Fatalf("CreateDriveAdminProject() error = %v", err)
 	}
 	if got.ID != "new-project" {
-		t.Errorf("CreateAdminProject() = %+v, want ID=new-project", got)
+		t.Errorf("CreateDriveAdminProject() = %+v, want ID=new-project", got)
 	}
 	if sa, _ := gotBody["serviceAccount"].(map[string]any); sa["type"] != "gcs" {
 		t.Errorf("request body serviceAccount = %+v, want type=gcs", gotBody["serviceAccount"])
 	}
 }
 
-func TestCreateAdminProject_Conflict(t *testing.T) {
+func TestCreateDriveAdminProject_Conflict(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
 		w.Write([]byte(`{"message":"project already exists"}`))
@@ -522,13 +522,13 @@ func TestCreateAdminProject_Conflict(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.CreateAdminProject(context.Background(), "existing-project", map[string]any{"type": "gcs"})
+	_, err := c.CreateDriveAdminProject(context.Background(), "existing-project", map[string]any{"type": "gcs"})
 	if err == nil {
 		t.Fatal("expected error on 409, got nil")
 	}
 }
 
-func TestUpdateAdminProject_Success(t *testing.T) {
+func TestUpdateDriveAdminProject_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPatch || r.URL.Path != "/v1/drive/admin/projects/my-project" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -539,16 +539,16 @@ func TestUpdateAdminProject_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.UpdateAdminProject(context.Background(), "my-project", map[string]any{"type": "gcs"})
+	got, err := c.UpdateDriveAdminProject(context.Background(), "my-project", map[string]any{"type": "gcs"})
 	if err != nil {
-		t.Fatalf("UpdateAdminProject() error = %v", err)
+		t.Fatalf("UpdateDriveAdminProject() error = %v", err)
 	}
 	if got.UpdatedAt != "2024-01-03T00:00:00Z" {
 		t.Errorf("UpdatedAt = %q, want 2024-01-03T00:00:00Z", got.UpdatedAt)
 	}
 }
 
-func TestUpdateAdminProject_NotFound(t *testing.T) {
+func TestUpdateDriveAdminProject_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"project not found"}`))
@@ -556,13 +556,13 @@ func TestUpdateAdminProject_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.UpdateAdminProject(context.Background(), "missing-project", map[string]any{"type": "gcs"})
+	_, err := c.UpdateDriveAdminProject(context.Background(), "missing-project", map[string]any{"type": "gcs"})
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
 
-func TestDeleteAdminProject_Success(t *testing.T) {
+func TestDeleteDriveAdminProject_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/v1/drive/admin/projects/my-project" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -572,12 +572,12 @@ func TestDeleteAdminProject_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.DeleteAdminProject(context.Background(), "my-project"); err != nil {
-		t.Fatalf("DeleteAdminProject() error = %v", err)
+	if err := c.DeleteDriveAdminProject(context.Background(), "my-project"); err != nil {
+		t.Fatalf("DeleteDriveAdminProject() error = %v", err)
 	}
 }
 
-func TestDeleteAdminProject_NotFound(t *testing.T) {
+func TestDeleteDriveAdminProject_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"project not found"}`))
@@ -585,12 +585,12 @@ func TestDeleteAdminProject_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	if err := c.DeleteAdminProject(context.Background(), "missing-project"); err == nil {
+	if err := c.DeleteDriveAdminProject(context.Background(), "missing-project"); err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
 
-func TestGetAdminProjectMetrics_Success(t *testing.T) {
+func TestGetDriveAdminProjectMetrics_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/admin/projects/my-project/metrics" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -607,16 +607,16 @@ func TestGetAdminProjectMetrics_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.GetAdminProjectMetrics(context.Background(), "my-project", "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
+	got, err := c.GetDriveAdminProjectMetrics(context.Background(), "my-project", "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
 	if err != nil {
-		t.Fatalf("GetAdminProjectMetrics() error = %v", err)
+		t.Fatalf("GetDriveAdminProjectMetrics() error = %v", err)
 	}
 	if got.Storage.Files != 10 || got.Storage.Bytes.Total != 2048 {
-		t.Errorf("GetAdminProjectMetrics() = %+v, want Storage.Files=10 Storage.Bytes.Total=2048", got)
+		t.Errorf("GetDriveAdminProjectMetrics() = %+v, want Storage.Files=10 Storage.Bytes.Total=2048", got)
 	}
 }
 
-func TestGetAdminProjectMetrics_NotFound(t *testing.T) {
+func TestGetDriveAdminProjectMetrics_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"project not found"}`))
@@ -624,13 +624,13 @@ func TestGetAdminProjectMetrics_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.GetAdminProjectMetrics(context.Background(), "missing-project", "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
+	_, err := c.GetDriveAdminProjectMetrics(context.Background(), "missing-project", "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
 
-func TestGetAdminMetrics_Success(t *testing.T) {
+func TestGetDriveAdminMetrics_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/drive/admin/metrics" {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -641,16 +641,16 @@ func TestGetAdminMetrics_Success(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	got, err := c.GetAdminMetrics(context.Background(), "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
+	got, err := c.GetDriveAdminMetrics(context.Background(), "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
 	if err != nil {
-		t.Fatalf("GetAdminMetrics() error = %v", err)
+		t.Fatalf("GetDriveAdminMetrics() error = %v", err)
 	}
 	if len(got) != 1 || got[0].Project != "my-project" || got[0].Storage.Files != 10 {
-		t.Errorf("GetAdminMetrics() = %+v, want one entry with Project=my-project Storage.Files=10", got)
+		t.Errorf("GetDriveAdminMetrics() = %+v, want one entry with Project=my-project Storage.Files=10", got)
 	}
 }
 
-func TestGetAdminMetrics_NotFound(t *testing.T) {
+func TestGetDriveAdminMetrics_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"message":"not found"}`))
@@ -658,7 +658,7 @@ func TestGetAdminMetrics_NotFound(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
-	_, err := c.GetAdminMetrics(context.Background(), "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
+	_, err := c.GetDriveAdminMetrics(context.Background(), "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z")
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}

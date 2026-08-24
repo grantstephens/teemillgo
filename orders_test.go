@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestCreateOrder_ParsesFulfillmentAndShippingMethods(t *testing.T) {
@@ -135,6 +137,28 @@ func TestCreateOrder_TruncatesLongMerchantReference(t *testing.T) {
 	}
 	if sawReference != longReference[:20] {
 		t.Errorf("merchantReference sent = %q, want the first 20 chars", sawReference)
+	}
+}
+
+// TestTruncateMerchantReference_MultiByteRunes guards against a rune-split
+// bug: naively slicing by bytes (s[:merchantReferenceMaxLen]) can cut a
+// multi-byte UTF-8 character in half and produce invalid UTF-8. Truncation
+// must count runes, not bytes.
+func TestTruncateMerchantReference_MultiByteRunes(t *testing.T) {
+	// 25 "é" (2 bytes each in UTF-8) = 50 bytes, but only 25 runes.
+	longReference := strings.Repeat("é", 25)
+
+	got := truncateMerchantReference(longReference)
+
+	if n := utf8.RuneCountInString(got); n != merchantReferenceMaxLen {
+		t.Errorf("truncateMerchantReference(%q) = %q, got %d runes, want %d", longReference, got, n, merchantReferenceMaxLen)
+	}
+	if !utf8.ValidString(got) {
+		t.Errorf("truncateMerchantReference(%q) = %q, not valid UTF-8", longReference, got)
+	}
+	want := strings.Repeat("é", merchantReferenceMaxLen)
+	if got != want {
+		t.Errorf("truncateMerchantReference(%q) = %q, want %q", longReference, got, want)
 	}
 }
 

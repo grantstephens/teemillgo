@@ -17,6 +17,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
 	"github.com/grantstephens/teemillgo"
 )
@@ -26,6 +27,10 @@ func main() {
 	client := teemillgo.NewClient("your-api-key", "your-project-slug")
 
 	// 1. Upload artwork (optional — skip if you have no custom artwork).
+	pngBytes, err := os.ReadFile("artwork.png")
+	if err != nil {
+		log.Fatal(err)
+	}
 	artworkURL, err := client.UploadArtwork(ctx, pngBytes, "unique-filename.png")
 	if err != nil {
 		log.Fatal(err)

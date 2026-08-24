@@ -437,7 +437,7 @@ func (c *Client) ExportProducts(ctx context.Context, req ExportProductsRequest) 
 	if req.MarketplaceCode != "" {
 		query.Set("marketplaceCode", req.MarketplaceCode)
 	}
-	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/catalog/products/export", query: query})
+	body, err := c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/catalog/products/export", query: query})
 	if err != nil {
 		return nil, fmt.Errorf("teemillgo: export products: %w", err)
 	}
@@ -978,7 +978,7 @@ func (c *Client) ExportCatalogAnalytics(ctx context.Context, req ExportCatalogAn
 	if req.DateRangeEndDate != "" {
 		query.Set("dateRangeEndDate", req.DateRangeEndDate)
 	}
-	body, err := c.doRaw(ctx, requestSpec{method: "GET", path: "/v1/catalog/analytics/export", query: query})
+	body, err := c.doRequest(ctx, requestSpec{method: "GET", path: "/v1/catalog/analytics/export", query: query})
 	if err != nil {
 		return nil, fmt.Errorf("teemillgo: export catalog analytics: %w", err)
 	}

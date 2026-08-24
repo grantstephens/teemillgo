@@ -83,10 +83,11 @@ type requestSpec struct {
 	headers     map[string]string // extra headers, e.g. Content-Disposition
 }
 
-// do executes req against the PodOS API and, on a 2xx response, decodes the
-// JSON body into out (skipped if out is nil or the body is empty). On a
-// non-2xx response it returns *APIError.
-func (c *Client) do(ctx context.Context, req requestSpec, out any) error {
+// doRequest executes req against the PodOS API and returns the raw response
+// body. Used directly by endpoints that return non-JSON bytes (e.g.
+// DownloadFile, DownloadPublicFile), and by do for the JSON-decoding case.
+// On a non-2xx response it returns *APIError.
+func (c *Client) doRequest(ctx context.Context, req requestSpec) ([]byte, error) {
 	query := url.Values{}
 	for k, vals := range req.query {
 		query[k] = append([]string(nil), vals...)
@@ -103,7 +104,7 @@ func (c *Client) do(ctx context.Context, req requestSpec, out any) error {
 	case req.jsonBody != nil:
 		payload, err := json.Marshal(req.jsonBody)
 		if err != nil {
-			return fmt.Errorf("teemillgo: marshal request body: %w", err)
+			return nil, fmt.Errorf("teemillgo: marshal request body: %w", err)
 		}
 		bodyReader = bytes.NewReader(payload)
 		if contentType == "" {
@@ -113,7 +114,7 @@ func (c *Client) do(ctx context.Context, req requestSpec, out any) error {
 
 	httpReq, err := http.NewRequestWithContext(ctx, req.method, fullURL, bodyReader)
 	if err != nil {
-		return fmt.Errorf("teemillgo: build request: %w", err)
+		return nil, fmt.Errorf("teemillgo: build request: %w", err)
 	}
 	httpReq.Header.Set("Authorization", c.apiKey)
 	if contentType != "" {
@@ -125,19 +126,30 @@ func (c *Client) do(ctx context.Context, req requestSpec, out any) error {
 
 	resp, err := c.http.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("teemillgo: %s %s: %w", req.method, req.path, err)
+		return nil, fmt.Errorf("teemillgo: %s %s: %w", req.method, req.path, err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("teemillgo: %s %s: read response: %w", req.method, req.path, err)
+		return nil, fmt.Errorf("teemillgo: %s %s: read response: %w", req.method, req.path, err)
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &APIError{StatusCode: resp.StatusCode, Method: req.method, Path: req.path, Body: respBody}
+		return nil, &APIError{StatusCode: resp.StatusCode, Method: req.method, Path: req.path, Body: respBody}
 	}
 
+	return respBody, nil
+}
+
+// do executes req against the PodOS API and, on a 2xx response, decodes the
+// JSON body into out (skipped if out is nil or the body is empty). On a
+// non-2xx response it returns *APIError.
+func (c *Client) do(ctx context.Context, req requestSpec, out any) error {
+	respBody, err := c.doRequest(ctx, req)
+	if err != nil {
+		return err
+	}
 	if out == nil || len(respBody) == 0 {
 		return nil
 	}
