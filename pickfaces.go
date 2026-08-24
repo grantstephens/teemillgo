@@ -181,12 +181,16 @@ func (c *Client) ListPickfaces(ctx context.Context, req ListPickfacesRequest) (L
 
 // BulkPickfaceUpdate is one pickface's update within a BulkUpdatePickfaces
 // request. ID is required; all other fields are applied only if set.
+// Enabled, MixedContents, and Bulk are *bool (rather than bool) so that an
+// explicit false can be distinguished from "not set" — a nil pointer is
+// omitted from the request, while a non-nil pointer to false is sent as
+// false on the wire.
 type BulkPickfaceUpdate struct {
 	ID                       string  `json:"id"`
 	Name                     string  `json:"name,omitempty"`
-	Enabled                  bool    `json:"enabled,omitempty"`
-	MixedContents            bool    `json:"mixedContents,omitempty"`
-	Bulk                     bool    `json:"bulk,omitempty"`
+	Enabled                  *bool   `json:"enabled,omitempty"`
+	MixedContents            *bool   `json:"mixedContents,omitempty"`
+	Bulk                     *bool   `json:"bulk,omitempty"`
 	ContainerTypeID          string  `json:"containerTypeId,omitempty"`
 	ZoneID                   string  `json:"zoneId,omitempty"`
 	DistanceFromLabelPrinter float64 `json:"distanceFromLabelPrinter,omitempty"`
@@ -254,13 +258,16 @@ type PickfaceContentUpdate struct {
 
 // UpdatePickfaceRequest describes an update to apply to a pickface.
 // Enabled is always required by the API; all other fields are applied
-// only if set.
+// only if set. MixedContents and Bulk are *bool (rather than bool) so that
+// an explicit false can be distinguished from "not set" — a nil pointer is
+// omitted from the request, while a non-nil pointer to false is sent as
+// false on the wire.
 type UpdatePickfaceRequest struct {
 	Enabled                  bool                    `json:"enabled"`
 	ContainerTypeID          string                  `json:"containerTypeId,omitempty"`
 	ZoneID                   string                  `json:"zoneId,omitempty"`
-	MixedContents            bool                    `json:"mixedContents,omitempty"`
-	Bulk                     bool                    `json:"bulk,omitempty"`
+	MixedContents            *bool                   `json:"mixedContents,omitempty"`
+	Bulk                     *bool                   `json:"bulk,omitempty"`
 	Name                     string                  `json:"name,omitempty"`
 	DistanceFromLabelPrinter float64                 `json:"distanceFromLabelPrinter,omitempty"`
 	Contents                 []PickfaceContentUpdate `json:"contents,omitempty"`

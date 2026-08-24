@@ -8,6 +8,10 @@ import (
 	"testing"
 )
 
+// boolPtr returns a pointer to b, since Go doesn't allow taking the address
+// of a bool literal directly (e.g. &false).
+func boolPtr(b bool) *bool { return &b }
+
 // --- CreatePickface ---
 
 func TestCreatePickface_Success(t *testing.T) {
@@ -123,6 +127,21 @@ func TestBulkUpdatePickfaces_Success(t *testing.T) {
 		if first["id"] != "pf-1" {
 			t.Errorf("id = %v, want pf-1", first["id"])
 		}
+		// Enabled, MixedContents, and Bulk are *bool specifically so that an
+		// explicit false is sent on the wire rather than silently dropped by
+		// omitempty — assert all three actually appear in the request body.
+		enabled, ok := first["enabled"]
+		if !ok || enabled != false {
+			t.Errorf("enabled = %v (present=%v), want false present", enabled, ok)
+		}
+		mixedContents, ok := first["mixedContents"]
+		if !ok || mixedContents != false {
+			t.Errorf("mixedContents = %v (present=%v), want false present", mixedContents, ok)
+		}
+		bulk, ok := first["bulk"]
+		if !ok || bulk != false {
+			t.Errorf("bulk = %v (present=%v), want false present", bulk, ok)
+		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"pickfaces":[{"id":"pf-1","enabled":false}],"total":1}`))
 	}))
@@ -130,13 +149,46 @@ func TestBulkUpdatePickfaces_Success(t *testing.T) {
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
 	result, err := c.BulkUpdatePickfaces(context.Background(), BulkUpdatePickfacesRequest{
-		Pickfaces: []BulkPickfaceUpdate{{ID: "pf-1", Enabled: false}},
+		Pickfaces: []BulkPickfaceUpdate{{
+			ID:            "pf-1",
+			Enabled:       boolPtr(false),
+			MixedContents: boolPtr(false),
+			Bulk:          boolPtr(false),
+		}},
 	})
 	if err != nil {
 		t.Fatalf("BulkUpdatePickfaces() error = %v", err)
 	}
 	if len(result.Pickfaces) != 1 || result.Pickfaces[0].ID != "pf-1" {
 		t.Errorf("Pickfaces = %+v, want [pf-1]", result.Pickfaces)
+	}
+}
+
+// TestBulkUpdatePickfaces_OmitsUnsetBooleans verifies that leaving Enabled,
+// MixedContents, and Bulk unset (nil) omits them from the request body
+// entirely, distinguishing "not set" from an explicit false.
+func TestBulkUpdatePickfaces_OmitsUnsetBooleans(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&body)
+		pickfaces := body["pickfaces"].([]interface{})
+		first := pickfaces[0].(map[string]interface{})
+		for _, key := range []string{"enabled", "mixedContents", "bulk"} {
+			if _, ok := first[key]; ok {
+				t.Errorf("%s present in body = %v, want omitted", key, first)
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"pickfaces":[{"id":"pf-1"}],"total":1}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.BulkUpdatePickfaces(context.Background(), BulkUpdatePickfacesRequest{
+		Pickfaces: []BulkPickfaceUpdate{{ID: "pf-1", Name: "New name"}},
+	})
+	if err != nil {
+		t.Fatalf("BulkUpdatePickfaces() error = %v", err)
 	}
 }
 
@@ -200,6 +252,17 @@ func TestUpdatePickface_Success(t *testing.T) {
 		if body["enabled"] != false {
 			t.Errorf("enabled = %v, want false", body["enabled"])
 		}
+		// MixedContents and Bulk are *bool specifically so that an explicit
+		// false is sent on the wire rather than silently dropped by
+		// omitempty — assert both actually appear in the request body.
+		mixedContents, ok := body["mixedContents"]
+		if !ok || mixedContents != false {
+			t.Errorf("mixedContents = %v (present=%v), want false present", mixedContents, ok)
+		}
+		bulk, ok := body["bulk"]
+		if !ok || bulk != false {
+			t.Errorf("bulk = %v (present=%v), want false present", bulk, ok)
+		}
 		contents := body["contents"].([]interface{})
 		first := contents[0].(map[string]interface{})
 		quantity := first["quantity"].(map[string]interface{})
@@ -214,7 +277,9 @@ func TestUpdatePickface_Success(t *testing.T) {
 
 	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
 	pf, err := c.UpdatePickface(context.Background(), "pf-1", UpdatePickfaceRequest{
-		Enabled: false,
+		Enabled:       false,
+		MixedContents: boolPtr(false),
+		Bulk:          boolPtr(false),
 		Contents: []PickfaceContentUpdate{{
 			VariantRef: "https://api.podos.io/v1/warehouse/catalog/variants/v1",
 			Quantity: PickfaceContentQuantityUpdate{
@@ -240,6 +305,30 @@ func TestUpdatePickface_NotFound(t *testing.T) {
 	_, err := c.UpdatePickface(context.Background(), "missing", UpdatePickfaceRequest{Enabled: true})
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
+	}
+}
+
+// TestUpdatePickface_OmitsUnsetBooleans verifies that leaving MixedContents
+// and Bulk unset (nil) omits them from the request body entirely,
+// distinguishing "not set" from an explicit false.
+func TestUpdatePickface_OmitsUnsetBooleans(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&body)
+		for _, key := range []string{"mixedContents", "bulk"} {
+			if _, ok := body[key]; ok {
+				t.Errorf("%s present in body = %v, want omitted", key, body)
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"id":"pf-1","enabled":true}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("test-key", "test-project", WithBaseURL(srv.URL))
+	_, err := c.UpdatePickface(context.Background(), "pf-1", UpdatePickfaceRequest{Enabled: true})
+	if err != nil {
+		t.Fatalf("UpdatePickface() error = %v", err)
 	}
 }
 
