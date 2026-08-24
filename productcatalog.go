@@ -20,8 +20,8 @@ type CreateProductRequest struct {
 	Title         string
 	Size          string
 	Colour        string
-	Price         int    // in the smallest unit of CurrencyCode, e.g. pence for GBP
-	CurrencyCode  string // e.g. "GBP"
+	Price         int           // in the smallest unit of CurrencyCode, e.g. pence for GBP
+	CurrencyCode  string        // e.g. "GBP"
 	Applications  []Application // empty if no artwork is being applied
 }
 
