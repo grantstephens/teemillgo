@@ -20,6 +20,9 @@ type CreateOrderRequest struct {
 	Address1          string
 	Address2          string
 	City              string
+	// State is required by Teemill when Country is US, CA, or AU (a
+	// state/province/region name, e.g. "California"). Ignored otherwise.
+	State             string
 	Postcode          string
 	Country           string
 	Price             int    // in the smallest unit of CurrencyCode, e.g. pence for GBP
@@ -56,8 +59,10 @@ type shippingAddress struct {
 	Line1       string `json:"line1"`
 	Line2       string `json:"line2,omitempty"`
 	City        string `json:"city"`
-	PostalCode  string `json:"postalCode"`
-	Country     string `json:"country"`
+	// State is required by Teemill when Country is US, CA, or AU.
+	State      string `json:"state,omitempty"`
+	PostalCode string `json:"postalCode"`
+	Country    string `json:"country"`
 }
 
 // recipientCost mirrors price, but the orders API requires amount as a
@@ -110,6 +115,7 @@ func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (Creat
 			Line1:       req.Address1,
 			Line2:       req.Address2,
 			City:        req.City,
+			State:       req.State,
 			PostalCode:  req.Postcode,
 			Country:     req.Country,
 		},

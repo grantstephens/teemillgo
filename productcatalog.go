@@ -164,14 +164,26 @@ type CatalogSEOMetadataUpdate struct {
 // CatalogProduct is a catalog product listing returned by the Product
 // Catalog list/get/update endpoints.
 type CatalogProduct struct {
-	ID          string `json:"id"`
-	Ref         string `json:"ref"`
-	Title       string `json:"title"`
-	Description string `json:"description,omitempty"`
-	StyleCode   string `json:"styleCode,omitempty"`
-	Enabled     bool   `json:"enabled"`
-	CreatedAt   string `json:"createdAt,omitempty"`
-	UpdatedAt   string `json:"updatedAt,omitempty"`
+	ID          string         `json:"id"`
+	Ref         string         `json:"ref"`
+	Title       string         `json:"title"`
+	Description string         `json:"description,omitempty"`
+	StyleCode   string         `json:"styleCode,omitempty"`
+	Enabled     bool           `json:"enabled"`
+	Images      []CatalogImage `json:"images,omitempty"`
+	CreatedAt   string         `json:"createdAt,omitempty"`
+	UpdatedAt   string         `json:"updatedAt,omitempty"`
+}
+
+// CatalogImage is a product photo (as opposed to an Application's rendered
+// artwork mockup) attached to a catalog product or variant. VariantIDs is
+// empty for a product-level image and populated for a variant-level one.
+type CatalogImage struct {
+	ID         string   `json:"id"`
+	Src        string   `json:"src"`
+	Alt        string   `json:"alt,omitempty"`
+	SortOrder  int      `json:"sortOrder"`
+	VariantIDs []string `json:"variantIds,omitempty"`
 }
 
 // ListProductsRequest filters and paginates ListProducts. All fields are
@@ -592,15 +604,27 @@ func (c *Client) ListVariants(ctx context.Context, req ListVariantsRequest) (Lis
 // variants have no "enabled" concept in the PodOS API — a product is either
 // enabled or not, and its variants are always available once the product is.
 type CatalogVariant struct {
-	ID           string             `json:"id"`
-	Ref          string             `json:"ref"`
-	SKU          string             `json:"sku,omitempty"`
-	Attributes   []CatalogAttribute `json:"attributes,omitempty"`
-	RetailPrice  CatalogPrice       `json:"retailPrice,omitempty"`
-	SalePrice    *CatalogPrice      `json:"salePrice,omitempty"`
-	Applications []Application      `json:"applications,omitempty"`
-	CreatedAt    string             `json:"createdAt,omitempty"`
-	UpdatedAt    string             `json:"updatedAt,omitempty"`
+	ID           string                   `json:"id"`
+	Ref          string                   `json:"ref"`
+	SKU          string                   `json:"sku,omitempty"`
+	Product      CatalogVariantProductRef `json:"product,omitempty"`
+	Attributes   []CatalogAttribute       `json:"attributes,omitempty"`
+	RetailPrice  CatalogPrice             `json:"retailPrice,omitempty"`
+	SalePrice    *CatalogPrice            `json:"salePrice,omitempty"`
+	Applications []Application            `json:"applications,omitempty"`
+	Images       []CatalogImage           `json:"images,omitempty"`
+	CreatedAt    string                   `json:"createdAt,omitempty"`
+	UpdatedAt    string                   `json:"updatedAt,omitempty"`
+}
+
+// CatalogVariantProductRef is the parent product reference embedded on a
+// variant. ListVariants' search=product_id:<id> filter is not reliable
+// (confirmed live: identical results regardless of the requested
+// product_id), so callers that need variants scoped to one product must
+// filter client-side using this field rather than trusting the query.
+type CatalogVariantProductRef struct {
+	ID  string `json:"id"`
+	Ref string `json:"ref"`
 }
 
 // GetVariant fetches a single catalog variant by ID.
