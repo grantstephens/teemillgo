@@ -10,9 +10,16 @@ import (
 // Application is a design application (artwork placement) on a product
 // variant.
 type Application struct {
-	Technology string `json:"technology"`
-	Placement  string `json:"placement"`
-	Src        string `json:"src"`
+	Technology string             `json:"technology"`
+	Placement  string             `json:"placement"`
+	Src        string             `json:"src"`
+	Mockup     *ApplicationMockup `json:"mockup,omitempty"`
+}
+
+// ApplicationMockup is the rendered mockup for a design application.
+type ApplicationMockup struct {
+	File    string `json:"file"`
+	Preview string `json:"preview"`
 }
 
 // CreateProductRequest describes a one-off catalog product to create from
@@ -157,10 +164,14 @@ type CatalogSEOMetadataUpdate struct {
 // CatalogProduct is a catalog product listing returned by the Product
 // Catalog list/get/update endpoints.
 type CatalogProduct struct {
-	ID      string `json:"id"`
-	Ref     string `json:"ref"`
-	Title   string `json:"title"`
-	Enabled bool   `json:"enabled"`
+	ID          string `json:"id"`
+	Ref         string `json:"ref"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	StyleCode   string `json:"styleCode,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	CreatedAt   string `json:"createdAt,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 // ListProductsRequest filters and paginates ListProducts. All fields are
@@ -555,9 +566,6 @@ type ListVariantsResult struct {
 
 // ListVariants lists all variants that belong to enabled products attached
 // to the project.
-//
-// Ported from the OpenAPI spec only — not yet exercised against the live
-// PodOS API.
 func (c *Client) ListVariants(ctx context.Context, req ListVariantsRequest) (ListVariantsResult, error) {
 	query := url.Values{}
 	if req.Search != "" {
@@ -580,16 +588,22 @@ func (c *Client) ListVariants(ctx context.Context, req ListVariantsRequest) (Lis
 	return ListVariantsResult{Variants: out.Variants, NextPageToken: out.NextPageToken}, nil
 }
 
-// CatalogVariant is a variant of a catalog product.
+// CatalogVariant is a variant of a catalog product. Unlike CatalogProduct,
+// variants have no "enabled" concept in the PodOS API — a product is either
+// enabled or not, and its variants are always available once the product is.
 type CatalogVariant struct {
-	ID  string `json:"id"`
-	Ref string `json:"ref"`
+	ID           string             `json:"id"`
+	Ref          string             `json:"ref"`
+	SKU          string             `json:"sku,omitempty"`
+	Attributes   []CatalogAttribute `json:"attributes,omitempty"`
+	RetailPrice  CatalogPrice       `json:"retailPrice,omitempty"`
+	SalePrice    *CatalogPrice      `json:"salePrice,omitempty"`
+	Applications []Application      `json:"applications,omitempty"`
+	CreatedAt    string             `json:"createdAt,omitempty"`
+	UpdatedAt    string             `json:"updatedAt,omitempty"`
 }
 
 // GetVariant fetches a single catalog variant by ID.
-//
-// Ported from the OpenAPI spec only — not yet exercised against the live
-// PodOS API.
 func (c *Client) GetVariant(ctx context.Context, variantID string) (CatalogVariant, error) {
 	var out CatalogVariant
 	if err := c.do(ctx, requestSpec{method: "GET", path: "/v1/catalog/variants/" + variantID}, &out); err != nil {

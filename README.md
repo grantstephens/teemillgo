@@ -38,7 +38,7 @@ func main() {
 
 	// 2. Create a one-off catalog product from a GFN base product.
 	product, err := client.CreateProduct(ctx, teemillgo.CreateProductRequest{
-		GFNProductRef: "https://api.podos.io/v1/gfn/catalog/products/...",
+		GFNProductRef: "https://api.teemill.com/v1/gfn/catalog/products/...",
 		Title:         "My Product",
 		Size:          "M",
 		Colour:        "Black",

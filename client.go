@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const defaultBaseURL = "https://api.podos.io"
+const defaultBaseURL = "https://api.teemill.com"
 const defaultTimeout = 30 * time.Second
 
 // Client talks to Teemill's PodOS platform.

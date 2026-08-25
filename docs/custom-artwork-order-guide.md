@@ -24,7 +24,7 @@ support to get one), and a `project` query parameter identifying your project.
 Authorization: <your-api-key>
 ```
 
-Production base URL: `https://api.podos.io`
+Production base URL: `https://api.teemill.com`
 
 ## Step 1 — Find a base product and variant to print on
 
@@ -34,7 +34,7 @@ variant you want. These strings must match exactly (including casing) when
 you create your catalog product.
 
 ```bash
-curl -G "https://api.podos.io/v1/gfn/catalog/products" \
+curl -G "https://api.teemill.com/v1/gfn/catalog/products" \
   -H "Authorization: $API_KEY" \
   --data-urlencode "project=$PROJECT" \
   --data-urlencode "search=styleCode:RNA1"
@@ -44,7 +44,7 @@ Grab the product `id` from the response, then list its variants to see
 available Colour/Size combinations:
 
 ```bash
-curl -G "https://api.podos.io/v1/gfn/catalog/variants" \
+curl -G "https://api.teemill.com/v1/gfn/catalog/variants" \
   -H "Authorization: $API_KEY" \
   --data-urlencode "project=$PROJECT" \
   --data-urlencode "search=product_id:<gfn-product-id>"
@@ -56,7 +56,7 @@ The design application just needs a public HTTPS URL for the print file. If
 your artwork isn't already hosted, upload it to the Drive API:
 
 ```bash
-curl -X POST "https://api.podos.io/files" \
+curl -X POST "https://api.teemill.com/files" \
   -H "Authorization: $API_KEY" \
   -G --data-urlencode "project=$PROJECT" \
   -H "Content-Type: image/png" \
@@ -68,7 +68,7 @@ public — flip that on so it gets a `publicUrl` you can hand to the Product
 Catalog API:
 
 ```bash
-curl -X PATCH "https://api.podos.io/metadata/<file-id>" \
+curl -X PATCH "https://api.teemill.com/metadata/<file-id>" \
   -H "Authorization: $API_KEY" \
   -G --data-urlencode "project=$PROJECT" \
   -H "Content-Type: application/json" \
@@ -87,12 +87,12 @@ from Step 1, and one `applications` entry per variant describing the print
 technology, placement, and artwork `src`:
 
 ```bash
-curl -X POST "https://api.podos.io/v1/catalog/products" \
+curl -X POST "https://api.teemill.com/v1/catalog/products" \
   -H "Authorization: $API_KEY" \
   -G --data-urlencode "project=$PROJECT" \
   -H "Content-Type: application/json" \
   -d '{
-    "gfnProductRef": "https://api.podos.io/v1/gfn/catalog/products/<gfn-product-id>",
+    "gfnProductRef": "https://api.teemill.com/v1/gfn/catalog/products/<gfn-product-id>",
     "title": "My Custom Tee",
     "variants": [
       {
@@ -137,14 +137,14 @@ The `201` response to the create call already includes the rendering, at
   "variants": [
     {
       "id": "a9b2f050-d17d-478f-9dd5-3944cdd93545",
-      "ref": "https://api.podos.io/v1/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545",
+      "ref": "https://api.teemill.com/v1/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545",
       "applications": [
         {
           "technology": "dtg",
           "placement": "front",
           "src": "https://images.teemill.com/1308761e-d019-4386-9dcf-9c31b59f8b80.jpeg",
           "mockup": {
-            "file": "https://api.podos.io/v1/drive/files/4151234e-66b9-4fbe-8b59-80d3ad7ec4e7.jpeg",
+            "file": "https://api.teemill.com/v1/drive/files/4151234e-66b9-4fbe-8b59-80d3ad7ec4e7.jpeg",
             "preview": "https://images.teemill.com/4151234e-66b9-4fbe-8b59-80d3ad7ec4e7.jpeg?project=example-project-123"
           }
         }
@@ -161,7 +161,7 @@ order.
 If you ever need to re-fetch it later:
 
 ```bash
-curl -G "https://api.podos.io/v1/catalog/variants/<variant-id>" \
+curl -G "https://api.teemill.com/v1/catalog/variants/<variant-id>" \
   -H "Authorization: $API_KEY" \
   --data-urlencode "project=$PROJECT"
 ```
@@ -172,7 +172,7 @@ Now order the catalog variant you just created, same as any other SKU —
 reference it by `variantRef`:
 
 ```bash
-curl -X POST "https://api.podos.io/v1/orders" \
+curl -X POST "https://api.teemill.com/v1/orders" \
   -H "Authorization: $API_KEY" \
   -G --data-urlencode "project=$PROJECT" \
   -H "Content-Type: application/json" \
@@ -189,7 +189,7 @@ curl -X POST "https://api.podos.io/v1/orders" \
     },
     "items": [
       {
-        "variantRef": "https://api.podos.io/v1/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545",
+        "variantRef": "https://api.teemill.com/v1/catalog/variants/a9b2f050-d17d-478f-9dd5-3944cdd93545",
         "quantity": 1
       }
     ]
@@ -206,7 +206,7 @@ Orders start as `new` (a draft) and need confirming before payment is taken
 and production begins:
 
 ```bash
-curl -X POST "https://api.podos.io/v1/orders/<order-id>/confirm" \
+curl -X POST "https://api.teemill.com/v1/orders/<order-id>/confirm" \
   -H "Authorization: $API_KEY" \
   -G --data-urlencode "project=$PROJECT" \
   -H "Content-Type: application/json" \
