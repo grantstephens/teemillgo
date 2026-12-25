@@ -27,15 +27,43 @@ type CreateOrderRequest struct {
 	Country      string
 	Price        int    // in the smallest unit of CurrencyCode, e.g. pence for GBP
 	CurrencyCode string // e.g. "GBP"
+	// Items orders several variants and/or quantities at once. Leave
+	// VariantRef and Price unset when using it; they are shorthand for a
+	// single line with a quantity of 1.
+	Items []OrderLine
+}
+
+// OrderLine is one variant and quantity within an order.
+type OrderLine struct {
+	VariantRef string
+	Quantity   int // at least 1
+	Price      int // per unit, in the smallest unit of the order's CurrencyCode
+}
+
+// OrderFulfillment is one shipment of an order. Teemill may split an order
+// into several, each with its own shipping options.
+type OrderFulfillment struct {
+	ID              string
+	ShippingMethods []ShippingMethod
+}
+
+// FulfillmentChoice is the shipping method chosen for one fulfillment.
+type FulfillmentChoice struct {
+	FulfillmentID    string `json:"fulfillmentId"`
+	ShippingMethodID string `json:"shippingMethodId"`
 }
 
 // CreateOrderResult carries the IDs needed to confirm the order, and the
 // real shipping options quoted for this specific order (destination +
 // weight), so the buyer can pick one and see its real cost before paying.
 type CreateOrderResult struct {
-	OrderID         string
+	OrderID string
+	// FulfillmentID and ShippingMethods are those of the first fulfillment.
 	FulfillmentID   string
 	ShippingMethods []ShippingMethod
+	// Fulfillments lists every fulfillment. When there is more than one,
+	// confirm the order with ConfirmOrderFulfillments.
+	Fulfillments []OrderFulfillment
 }
 
 // ShippingMethod is one shipping option quoted for an order, with real
@@ -103,10 +131,35 @@ type createOrderBody struct {
 	Items              []orderItem        `json:"items"`
 }
 
-// CreateOrder places a draft order for the given variant. The order is NOT
+// orderItems converts the request's lines to the API's item list.
+func (req CreateOrderRequest) orderItems() ([]orderItem, error) {
+	lines := req.Items
+	if len(lines) == 0 {
+		lines = []OrderLine{{VariantRef: req.VariantRef, Quantity: 1, Price: req.Price}}
+	} else if req.VariantRef != "" || req.Price != 0 {
+		return nil, fmt.Errorf("set either Items or VariantRef/Price, not both")
+	}
+	items := make([]orderItem, len(lines))
+	for i, line := range lines {
+		if line.Quantity < 1 {
+			return nil, fmt.Errorf("item %d: quantity must be at least 1", i)
+		}
+		items[i] = orderItem{VariantRef: line.VariantRef, Quantity: line.Quantity, RecipientCost: recipientCost{
+			Amount:       minorUnitsToDecimalString(line.Price),
+			CurrencyCode: req.CurrencyCode,
+		}}
+	}
+	return items, nil
+}
+
+// CreateOrder places a draft order for the given variant or Items. The order is NOT
 // yet in production — call ConfirmOrder with the returned IDs to move it
 // into the fulfilment pipeline.
 func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (CreateOrderResult, error) {
+	items, err := req.orderItems()
+	if err != nil {
+		return CreateOrderResult{}, fmt.Errorf("teemillgo: create order: %w", err)
+	}
 	body := createOrderBody{
 		MerchantReference:  truncateMerchantReference(req.MerchantReference),
 		ContactInformation: contactInformation{Email: req.CustomerEmail},
@@ -119,12 +172,7 @@ func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (Creat
 			PostalCode:  req.Postcode,
 			Country:     req.Country,
 		},
-		Items: []orderItem{
-			{VariantRef: req.VariantRef, Quantity: 1, RecipientCost: recipientCost{
-				Amount:       minorUnitsToDecimalString(req.Price),
-				CurrencyCode: req.CurrencyCode,
-			}},
-		},
+		Items: items,
 	}
 
 	var respBody struct {
@@ -152,29 +200,36 @@ func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (Creat
 	}, &respBody); err != nil {
 		return CreateOrderResult{}, fmt.Errorf("teemillgo: create order: %w", err)
 	}
-	if len(respBody.Fulfillments) == 0 || len(respBody.Fulfillments[0].AvailableShippingMethods) == 0 {
+	if len(respBody.Fulfillments) == 0 {
 		return CreateOrderResult{}, fmt.Errorf("teemillgo: create order response had no fulfillment/shipping method")
 	}
-	fulfillment := respBody.Fulfillments[0]
-	methods := make([]ShippingMethod, len(fulfillment.AvailableShippingMethods))
-	for i, m := range fulfillment.AvailableShippingMethods {
-		pence, err := decimalStringToMinorUnits(m.TotalPrice.Amount)
-		if err != nil {
-			return CreateOrderResult{}, fmt.Errorf("teemillgo: parse shipping method %q cost %q: %w", m.ID, m.TotalPrice.Amount, err)
+	fulfillments := make([]OrderFulfillment, len(respBody.Fulfillments))
+	for i, f := range respBody.Fulfillments {
+		if len(f.AvailableShippingMethods) == 0 {
+			return CreateOrderResult{}, fmt.Errorf("teemillgo: create order response had no fulfillment/shipping method")
 		}
-		methods[i] = ShippingMethod{
-			ID:          m.ID,
-			Name:        m.Name,
-			Description: m.Description,
-			CostPence:   pence,
-			DeliveryMin: m.DeliveryEstimates.Min,
-			DeliveryMax: m.DeliveryEstimates.Max,
+		methods := make([]ShippingMethod, len(f.AvailableShippingMethods))
+		for j, m := range f.AvailableShippingMethods {
+			pence, err := decimalStringToMinorUnits(m.TotalPrice.Amount)
+			if err != nil {
+				return CreateOrderResult{}, fmt.Errorf("teemillgo: parse shipping method %q cost %q: %w", m.ID, m.TotalPrice.Amount, err)
+			}
+			methods[j] = ShippingMethod{
+				ID:          m.ID,
+				Name:        m.Name,
+				Description: m.Description,
+				CostPence:   pence,
+				DeliveryMin: m.DeliveryEstimates.Min,
+				DeliveryMax: m.DeliveryEstimates.Max,
+			}
 		}
+		fulfillments[i] = OrderFulfillment{ID: f.ID, ShippingMethods: methods}
 	}
 	return CreateOrderResult{
 		OrderID:         respBody.ID,
-		FulfillmentID:   fulfillment.ID,
-		ShippingMethods: methods,
+		FulfillmentID:   fulfillments[0].ID,
+		ShippingMethods: fulfillments[0].ShippingMethods,
+		Fulfillments:    fulfillments,
 	}, nil
 }
 
@@ -206,6 +261,23 @@ func (c *Client) ConfirmOrder(ctx context.Context, orderID, fulfillmentID, shipp
 			"fulfillmentId":    fulfillmentID,
 			"shippingMethodId": shippingMethodID,
 		},
+	}, nil)
+	if err != nil {
+		return fmt.Errorf("teemillgo: confirm order: %w", err)
+	}
+	return nil
+}
+
+// ConfirmOrderFulfillments confirms a draft order that was split into
+// several fulfillments, with one shipping method chosen for each.
+//
+// Ported from the OpenAPI spec only — not yet exercised against the live
+// PodOS API.
+func (c *Client) ConfirmOrderFulfillments(ctx context.Context, orderID string, choices []FulfillmentChoice) error {
+	err := c.do(ctx, requestSpec{
+		method:   "POST",
+		path:     "/v1/orders/" + orderID + "/confirm",
+		jsonBody: map[string][]FulfillmentChoice{"fulfillments": choices},
 	}, nil)
 	if err != nil {
 		return fmt.Errorf("teemillgo: confirm order: %w", err)
