@@ -35,8 +35,8 @@ type CreateProductRequest struct {
 }
 
 type price struct {
-	Amount       int    `json:"amount"`
-	CurrencyCode string `json:"currencyCode"`
+	Amount       float64 `json:"amount"`
+	CurrencyCode string  `json:"currencyCode"`
 }
 
 type productAttribute struct {
@@ -78,7 +78,7 @@ func (c *Client) CreateProduct(ctx context.Context, req CreateProductRequest) (C
 					{Name: "Size", Value: req.Size},
 					{Name: "Colour", Value: req.Colour},
 				},
-				RetailPrice:  price{Amount: req.Price, CurrencyCode: req.CurrencyCode},
+				RetailPrice:  price{Amount: float64(req.Price) / 100, CurrencyCode: req.CurrencyCode},
 				Applications: req.Applications,
 			},
 		},

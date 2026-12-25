@@ -656,3 +656,22 @@ func TestGetOrderInvoice_NotFound(t *testing.T) {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
+
+// Price is in minor units, but the API's amounts are decimal major units
+// (recipientCost.amount is a decimal string such as "12.50").
+func TestCreateOrder_SendsRecipientCostAsDecimalMajorUnits(t *testing.T) {
+	var body createOrderBody
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&body)
+		w.Write([]byte(`{"id":"o","fulfillments":[{"id":"f","availableShippingMethods":[{"id":"s","totalPrice":{"amount":"1.00"}}]}]}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("k", "p", WithBaseURL(srv.URL))
+	if _, err := c.CreateOrder(context.Background(), CreateOrderRequest{Price: 3205, CurrencyCode: "GBP"}); err != nil {
+		t.Fatalf("CreateOrder() error = %v", err)
+	}
+	if got := body.Items[0].RecipientCost.Amount; got != "32.05" {
+		t.Errorf("recipientCost.amount = %q, want 32.05", got)
+	}
+}

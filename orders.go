@@ -22,11 +22,11 @@ type CreateOrderRequest struct {
 	City              string
 	// State is required by Teemill when Country is US, CA, or AU (a
 	// state/province/region name, e.g. "California"). Ignored otherwise.
-	State             string
-	Postcode          string
-	Country           string
-	Price             int    // in the smallest unit of CurrencyCode, e.g. pence for GBP
-	CurrencyCode      string // e.g. "GBP"
+	State        string
+	Postcode     string
+	Country      string
+	Price        int    // in the smallest unit of CurrencyCode, e.g. pence for GBP
+	CurrencyCode string // e.g. "GBP"
 }
 
 // CreateOrderResult carries the IDs needed to confirm the order, and the
@@ -121,7 +121,7 @@ func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (Creat
 		},
 		Items: []orderItem{
 			{VariantRef: req.VariantRef, Quantity: 1, RecipientCost: recipientCost{
-				Amount:       strconv.Itoa(req.Price),
+				Amount:       minorUnitsToDecimalString(req.Price),
 				CurrencyCode: req.CurrencyCode,
 			}},
 		},
@@ -176,6 +176,12 @@ func (c *Client) CreateOrder(ctx context.Context, req CreateOrderRequest) (Creat
 		FulfillmentID:   fulfillment.ID,
 		ShippingMethods: methods,
 	}, nil
+}
+
+// minorUnitsToDecimalString is the inverse of decimalStringToMinorUnits:
+// the API takes amounts in major units (e.g. "11.50").
+func minorUnitsToDecimalString(amount int) string {
+	return fmt.Sprintf("%d.%02d", amount/100, amount%100)
 }
 
 // decimalStringToMinorUnits converts a decimal amount string (as Teemill
