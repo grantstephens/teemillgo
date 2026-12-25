@@ -1292,3 +1292,26 @@ func TestListCreators_Error(t *testing.T) {
 		t.Fatal("expected error on 500, got nil")
 	}
 }
+
+func TestCreateProduct_SendsRetailPriceInMajorUnits(t *testing.T) {
+	var body struct {
+		Variants []struct {
+			RetailPrice struct {
+				Amount float64 `json:"amount"`
+			} `json:"retailPrice"`
+		} `json:"variants"`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&body)
+		w.Write([]byte(`{"variants":[{"ref":"v"}]}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("k", "p", WithBaseURL(srv.URL))
+	if _, err := c.CreateProduct(context.Background(), CreateProductRequest{Price: 1999, CurrencyCode: "GBP"}); err != nil {
+		t.Fatalf("CreateProduct() error = %v", err)
+	}
+	if got := body.Variants[0].RetailPrice.Amount; got != 19.99 {
+		t.Errorf("retailPrice.amount = %v, want 19.99", got)
+	}
+}
