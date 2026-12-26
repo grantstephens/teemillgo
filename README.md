@@ -79,6 +79,22 @@ func main() {
 }
 ```
 
+To order several variants or quantities, set `Items` instead of
+`VariantRef`/`Price`. Teemill may split such an order into several
+`Fulfillments`; choose a shipping method for each and confirm with
+`ConfirmOrderFulfillments`.
+
+```go
+order, err := client.CreateOrder(ctx, teemillgo.CreateOrderRequest{
+	// ...customer and address fields as above...
+	CurrencyCode: "GBP",
+	Items: []teemillgo.OrderLine{
+		{VariantRef: first, Quantity: 2, Price: 3200},
+		{VariantRef: second, Quantity: 1, Price: 1800},
+	},
+})
+```
+
 See `docs/custom-artwork-order-guide.md` for the full API walkthrough this
 flow implements, and `docs/*.yaml` for the vendored OpenAPI specs covering
 the rest of the client's surface (GFN Catalog, wider Product Catalog,

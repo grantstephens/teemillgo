@@ -675,3 +675,65 @@ func TestCreateOrder_SendsRecipientCostAsDecimalMajorUnits(t *testing.T) {
 		t.Errorf("recipientCost.amount = %q, want 32.05", got)
 	}
 }
+
+func TestCreateOrder_MultipleItemsAndFulfillments(t *testing.T) {
+	var body createOrderBody
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&body)
+		w.Write([]byte(`{"id":"o","fulfillments":[
+			{"id":"f1","availableShippingMethods":[{"id":"s1","totalPrice":{"amount":"1.00"}}]},
+			{"id":"f2","availableShippingMethods":[{"id":"s2","totalPrice":{"amount":"2.50"}}]}]}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("k", "p", WithBaseURL(srv.URL))
+	res, err := c.CreateOrder(context.Background(), CreateOrderRequest{
+		CurrencyCode: "GBP",
+		Items:        []OrderLine{{VariantRef: "a", Quantity: 2, Price: 3200}, {VariantRef: "b", Quantity: 1, Price: 1850}},
+	})
+	if err != nil {
+		t.Fatalf("CreateOrder() error = %v", err)
+	}
+	if len(body.Items) != 2 || body.Items[0].Quantity != 2 || body.Items[1].VariantRef != "b" || body.Items[1].RecipientCost.Amount != "18.50" {
+		t.Errorf("items = %+v", body.Items)
+	}
+	if len(res.Fulfillments) != 2 || res.Fulfillments[1].ID != "f2" || res.Fulfillments[1].ShippingMethods[0].CostPence != 250 {
+		t.Errorf("Fulfillments = %+v", res.Fulfillments)
+	}
+}
+
+func TestCreateOrder_RejectsInvalidItemsWithoutSending(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("request must not be sent")
+	}))
+	defer srv.Close()
+
+	c := NewClient("k", "p", WithBaseURL(srv.URL))
+	for name, req := range map[string]CreateOrderRequest{
+		"zero quantity":       {Items: []OrderLine{{VariantRef: "a"}}},
+		"items and shorthand": {VariantRef: "a", Items: []OrderLine{{VariantRef: "b", Quantity: 1}}},
+	} {
+		if _, err := c.CreateOrder(context.Background(), req); err == nil {
+			t.Errorf("%s: want error", name)
+		}
+	}
+}
+
+func TestConfirmOrderFulfillments_SendsEveryChoice(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = r.URL.Path + " " + string(b)
+	}))
+	defer srv.Close()
+
+	c := NewClient("k", "p", WithBaseURL(srv.URL))
+	err := c.ConfirmOrderFulfillments(context.Background(), "o", []FulfillmentChoice{{"f1", "s1"}, {"f2", "s2"}})
+	if err != nil {
+		t.Fatalf("ConfirmOrderFulfillments() error = %v", err)
+	}
+	want := `/v1/orders/o/confirm {"fulfillments":[{"fulfillmentId":"f1","shippingMethodId":"s1"},{"fulfillmentId":"f2","shippingMethodId":"s2"}]}`
+	if got != want {
+		t.Errorf("request = %s, want %s", got, want)
+	}
+}
